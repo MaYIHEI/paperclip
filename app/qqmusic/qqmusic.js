@@ -74,7 +74,7 @@ const $ = new Env("QQ音乐");
 $.merge = typeof $argument === "object" && !!$argument && $argument.merge === true;
 if ($.merge) $.msg = (...a) => console.log(a.filter((x) => typeof x === "string" && x).join("\n"));
 
-const SCRIPT_VERSION = "2026-10-28.r3"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-11-30.r1"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY = "qqmusic_data"; // { uin, authst, refresh_key, login_type, coin_act_id, coin_scene_id, ts }
@@ -113,10 +113,12 @@ function getCookie() {
         const uin = (/\buin=o?(\d+)/.exec(cookie) || [])[1] || "";
         // refresh_key 是长期不变的续期凭据,cron 靠它换新 musickey(详见 refreshKey)
         const refresh_key = (/refresh_key=([^;]+)/.exec(cookie) || [])[1] || "";
-        // tmeLoginType 区分登录方式(1=QQ / 2=微信等),续期 comm 要带对
+        // tmeLoginType 区分登录方式(2=QQ / 1=微信),续期 comm 要带对
         const login_type = (/tmeLoginType=([^;]+)/.exec(cookie) || [])[1] || "1";
         if (!authst || !uin) {
-            $.log("[WARN] Cookie 缺 qm_keyst / uin,跳过(可能未登录)");
+            const miss = [!authst && "qm_keyst", !uin && "uin"].filter(Boolean).join("、");
+            $.log(`[WARN] Cookie 缺 ${miss},跳过 (tmeLoginType=${login_type})`);
+            $.msg($.name, "⚠️ QQ音乐 Cookie 未获取", `请求里缺 ${miss}(登录方式 tmeLoginType=${login_type}),确认 App 已登录后重进页面;仍不行请截图反馈`);
             return;
         }
         if (!refresh_key) {
