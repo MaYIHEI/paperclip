@@ -1,5 +1,5 @@
-#!name=Paperclip · Cookie 抓取合集
-#!desc=抓取 paperclip 全部在用签到脚本的 Cookie。打开本插件，进要用的 App 或小程序页面，收到「✅ <名称> Cookie 获取成功」后关掉本插件，避免一直解密这些域名。签到用「Paperclip · 签到合集」。
+#!name=Paperclip · Cookie 抓取合集（测试版）
+#!desc=【测试版，走 testing 分支，和正式版只开一个】抓取 paperclip 全部在用签到脚本的 Cookie。打开本插件，进要用的 App 或小程序页面，收到「✅ <名称> Cookie 获取成功」后关掉本插件，避免一直解密这些域名。签到用「Paperclip · 签到合集」。
 #!author=MaYIHEI
 #!homepage=https://github.com/MaYIHEI/paperclip/tree/testing/loon/paperclip-cookie
 #!icon=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/paperclip-cookie.png
