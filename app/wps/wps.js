@@ -63,7 +63,7 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
     };
 }
 
-const SCRIPT_VERSION = "2026-12-06.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-06.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY = "wps_sid";
@@ -217,8 +217,11 @@ async function main() {
     }
     if (!ran) $.results.push("ℹ️ 所有任务均已关闭(插件设置或 BoxJS)");
 
-    $.msg("WPS 任务汇总", "", $.results.join("\n")); // $.msg 已把汇总打到日志,不再重复 $.log
-    saveStatus("ok", $.results.map((r) => r.replace(/^\S+\s*/, "")).join(" · ")); // 汇总里显示各任务结果
+    // 通知:结论 + 每个任务一行;摘要:几项成功 + 没完成的任务名(40 字内),各任务明细在通知和签到战报里
+    const okN = $.results.filter((r) => /^✅/.test(r)).length;
+    const bad = $.results.filter((r) => /^(⚠️|❌)/.test(r)).map((r) => r.replace(/^\S+\s*/, "").split(":")[0]);
+    $.msg("WPS", bad.length ? `⚠️ ${bad.length} 项没完成` : "✅ 全部完成", $.results.join("\n")); // $.msg 已把汇总打到日志,不再重复 $.log
+    saveStatus("ok", [`${okN} 项成功`, bad.length && `没完成:${bad.join("、")}`].filter(Boolean).join(" · ").slice(0, 40));
 }
 
 // ============ 任务:每日签到(请求体加密)============
