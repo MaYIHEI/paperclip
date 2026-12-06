@@ -203,6 +203,7 @@ request if ${url} ~= /^http:\/\/1\.1\.1\.1\/checkin\/all(\?|$)/i then script("<�
 | 一点万象 `newmixc` | `https://apps.apple.com/app/id1142151719` | App Store「一点万象」，com.crland.newMixc |
 | 追觅 `dreame` | `https://apps.apple.com/app/id1564419343` | App Store「DREAME」（追觅生活），com.dreame.smarthome；脚本基于其 2.x 版本 |
 | 徕芬 `laifen` | `https://apps.apple.com/app/id6463205325` | App Store「徕芬」，开发商 Shenzhen Shuye，和脚本的 shuye.com 接口一致 |
+| 顺丰速运 `sfexpress` | `https://apps.apple.com/app/id899529698` | App Store「顺丰速运」，com.sf-express.waybillcn |
 | 小米抽奖 `milottery` | `https://apps.apple.com/app/id1024958046` | 活动在小米商城 App 里，App Store「小米商城」，com.xiaomi.mishop |
 | 小米商城 `mishop` | `https://apps.apple.com/app/id1024958046` | 同上 |
 | 万达电影 `wanda` | `https://apps.apple.com/app/id517644732` | App Store「万达影城」，com.wandafilm.appname，和脚本的 wandafilm.com 接口一致 |
