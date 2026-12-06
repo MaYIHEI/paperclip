@@ -225,6 +225,51 @@ $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 ---
 
+## 🔔 通知与签到战报规范
+
+同一次签到的结果有三处显示，各管各的详细程度：
+
+| 在哪看 | 显示什么 | 内容来自 |
+|---|---|---|
+| 脚本单独运行的通知 | **详细**：每项一行 | 脚本自己的 `$.msg` |
+| 11:30 签到汇总通知 / 签到战报收起的那一行 | **摘要**：一句话 | 状态记录的 `msg` |
+| 签到战报点开这一行 | **详细**：和单独运行的通知一样 | 通知原文，自动存进 `<id>_detail` |
+
+### 详细通知（`$.msg`）
+
+- 标题：脚本显示名。副标题：一句结论，如 `✅ 签到成功`、`✨ 今日已签到`、`🚫 Cookie 已失效`、`❌ 运行异常`
+- 正文：一项一行，开头用 `✅` 成功、`⚠️` 部分没拿到、`❌` 失败、`ℹ️` 说明，写成 `项目:结果`，如 `✅ 每日签到:成功 积分+1`
+- 积分、余额这类数字放最后一行
+
+### 摘要（状态记录 `msg`）
+
+- 一句话，40 字以内，只写最重要的奖励，如 `+5 米金 · 连签 18 天`；不要写「签到成功」前缀
+- 失败写原因，如 `登录已失效`；积分余额填 `asset` 字段，不要塞进 `msg`
+- 用 [签到状态协议](docs/checkin-protocol.md) 的 `checkinReport` 写入
+
+### 详细内容自动同步到战报
+
+把「统一通知」那一行换成下面这段（`<id>` 换成脚本 id），脚本每次签到弹的通知会自动存一份给战报，不用另外写；抓 Cookie 时不存：
+
+```js
+$.merge = typeof $argument === "object" && !!$argument && $argument.merge === true;
+// 签到明细:签到时把要弹的通知原文存进 <id>_detail,签到战报点开时显示;抓 Cookie 时不存
+{
+    const post = $.msg.bind($), capture = typeof $request !== "undefined" && !/^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
+    $.msg = (t = "", s = "", b = "", ...o) => {
+        if (!capture) $.setdata(JSON.stringify({ t: Date.now(), text: [s, b].filter(Boolean).join("\n").slice(0, 4000) }), "<id>_detail");
+        return $.merge ? console.log([t, s, b].filter((x) => typeof x === "string" && x).join("\n")) : post(t, s, b, ...o);
+    };
+}
+```
+
+### 新签到脚本接入清单
+
+1. 签到结束用 `checkinReport` 写状态（`s` / `msg` / `asset`，能算出来再写 `exp`），登记里带 `run`（立即签到地址）和 `open`（打开 App）
+2. 「统一通知」那一行用上面的片段
+3. `app/summary/summary.js`：`SCRIPTS` 加 `[显示名, "<id>_status"]`；`COOKIE_KEYS` 加这个脚本「清除 Cookie」时会删的键（靠账号密码登录的不加）
+4. 签到合集插件加开关、定时和立即签到规则；Cookie 抓取合集加抓取规则
+
 ## 🏷️ 状态徽章约定
 
 清单表格里"状态"列建议使用以下徽章:
