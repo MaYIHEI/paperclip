@@ -67,7 +67,7 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("sfexpress_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-06.r2"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-06.r3"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY = "sfexpress_data";
@@ -150,17 +150,19 @@ async function main() {
     const today = await call("integralSignV2Service~getTodaySign", {}, cookie);
     if (!today) return fail("查询签到状态无响应", "❌ 网络无响应");
     if (!today.success) return fail(`查询签到状态失败 ${errMsg(today)}`, "❌ 查询签到状态失败");
-    let signText;
+    let signText, days, prizes = [];
     if (today.obj && today.obj.signed) {
-        signText = `今日已签到，连签 ${today.obj.dayCount} 天`;
+        days = today.obj.dayCount;
+        signText = `今日已签到，连签 ${days} 天`;
     } else {
         const s = await call("integralSignV2Service~sign", { tab: 2 }, cookie);
         if (!s) return fail("签到请求无响应", "❌ 网络无响应");
         if (!s.success || !s.obj) return fail(`签到失败 ${errMsg(s)}`, "❌ 签到失败");
-        const prizes = ((s.obj.award && s.obj.award.productDTOList) || []).map((p) => p.productName).filter(Boolean);
-        signText = `签到成功，连签 ${s.obj.dayCount} 天` + (prizes.length ? `，获得 ${prizes.join("、")}` : "");
+        prizes = ((s.obj.award && s.obj.award.productDTOList) || []).map((p) => p.productName).filter(Boolean);
+        days = s.obj.dayCount;
+        signText = `成功，连签 ${days} 天` + (prizes.length ? `，获得 ${prizes.join("、")}` : "");
     }
-    lines.push(signText);
+    lines.push(`✅ 签到:${signText}`);
 
     // 3. 积分任务:未完成的逐个完成(要寄件等真实操作的会失败,跳过),再一次领取全部奖励
     const list = await call("integralTaskStrategyService~queryPointTaskAndSignFromES", { channelType: "1" }, cookie);
@@ -177,16 +179,17 @@ async function main() {
     const reward = await post(`${WEB}/mcs-mimp/commonNoLoginPost/~memberNonactivity~integralTaskStrategyService~fetchTasksReward`, { channelType: "1" }, cookie);
     const got = ((reward && reward.success && reward.obj) || []).reduce((n, x) => n + (Number(x.point) || 0), 0);
     if (!reward || !reward.success) $.log(`[WARN] 领取任务积分失败 ${reward ? errMsg(reward) : "无响应"}`);
-    lines.push(`完成任务 ${done} 个，领取 +${got} 积分`);
+    lines.push(`${reward && reward.success ? "✅" : "⚠️"} 积分任务:完成 ${done} 个，领取 +${got} 积分`);
 
     // 4. 查积分余额
     const after = await call("integralTaskStrategyService~queryPointTaskAndSignFromES", { channelType: "1" }, cookie);
     const total = after && after.success && after.obj ? after.obj.totalPoint : undefined;
-    if (total !== undefined) lines.push(`当前积分 ${total}`);
+    if (total !== undefined) lines.push(`ℹ️ 当前积分:${total}`);
 
     const signed = !/^今日已签到/.test(signText);
-    // 有领到任务积分时不用「今日已」开头,免得同一天再跑时被「今日已签到」的旧记录规则当成无奖励
-    const msg = got ? `${signed ? "签到成功" : "已签到"} 任务 +${got} 积分` : (signed ? "签到成功" : "今日已签到");
+    // 摘要:奖励在前、连签在后,40 字内;有领到任务积分时不用「今日已」开头,免得同一天再跑时被「今日已签到」的旧记录规则当成无奖励
+    const parts = [prizes.length && `获得 ${prizes.join("、")}`, got && `任务 +${got} 积分`, days != null && `连签 ${days} 天`].filter(Boolean);
+    const msg = (signed || got ? parts.join(" · ") : `今日已签到${days != null ? ` · 连签 ${days} 天` : ""}`).slice(0, 40) || "签到完成";
     saveStatus("ok", msg, total !== undefined ? `积分 ${total}` : undefined);
     $.msg($.name, signed ? "✅ 签到成功" : "✨ 今日已签到", lines.join("\n"));
 }
