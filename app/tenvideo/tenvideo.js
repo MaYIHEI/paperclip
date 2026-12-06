@@ -69,7 +69,7 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("tenvideo_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-06.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-06.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK = "tenvideo_cookie"; // 完整 cookie(含 vqq_refresh_token 等),刷新后滚动更新
@@ -155,17 +155,21 @@ async function checkin() {
     $.log(`[响应] ${res ? JSON.stringify(res).slice(0, 200) : "无响应"}`);
     const tag = `[${SCRIPT_VERSION}]`;
     if (res && res.ret === 0 && res.check_in_score != null) {
-        saveStatus("ok", `签到成功 +${res.check_in_score} V力值`);
-        $.messages.push(`✅ 签到成功,获得 ${res.check_in_score} V力值`);
+        saveStatus("ok", `+${res.check_in_score} V力值`);
+        $.title = "✅ 签到成功";
+        $.messages.push(`✅ 签到:+${res.check_in_score} V力值`);
     } else if (res && (res.ret === -2002 || /已签|already/i.test(res.err_msg || ""))) {
         saveStatus("ok", "今日已签到");
-        $.messages.push("✨ 今日已签到");
+        $.title = "✨ 今日已签到";
+        $.messages.push("✅ 签到:今日已签到");
     } else if (res && /not login|登录|token|auth|-1009|-10001/i.test(JSON.stringify(res))) {
         saveStatus("cookie", "签到鉴权失败");
-        $.messages.push(`${tag} ❌ 签到鉴权失败(vusession 未被接受?): ${JSON.stringify(res).slice(0, 160)}`);
+        $.title = "🚫 Cookie 已失效";
+        $.messages.push(`❌ 签到:鉴权失败(vusession 未被接受)`, `ℹ️ ${tag} ${JSON.stringify(res).slice(0, 160)}`);
     } else {
-        saveStatus("fail", `签到失败: ${res ? JSON.stringify(res) : "无响应"}`);
-        $.messages.push(`${tag} ❌ 签到失败: ${res ? JSON.stringify(res).slice(0, 160) : "无响应"}`);
+        saveStatus("fail", res ? `签到失败 ret=${res.ret}${res.err_msg || res.msg ? ` ${res.err_msg || res.msg}` : ""}`.slice(0, 40) : "签到无响应");
+        $.title = "❌ 签到失败";
+        $.messages.push(`❌ 签到:${res ? "失败" : "无响应"}`, ...(res ? [`ℹ️ ${tag} ${JSON.stringify(res).slice(0, 160)}`] : []));
     }
 }
 
@@ -297,7 +301,7 @@ if (typeof $request !== "undefined" && !CHECKIN_RUN) {
             $.logErr(e);
         })
         .finally(() => {
-            if ($.messages.length) $.msg($.name, "", $.messages.join("\n"));
+            if ($.messages.length) $.msg($.name, $.title || "", $.messages.join("\n"));
             $.done();
         });
 }
