@@ -54,13 +54,20 @@ const $ = new Env("顺丰速运");
 
 // 签到合集开启「统一通知」时不单独弹通知,结果由签到汇总统一发送
 $.merge = typeof $argument === "object" && !!$argument && $argument.merge === true;
-if ($.merge) $.msg = (...a) => console.log(a.filter((x) => typeof x === "string" && x).join("\n"));
+// 签到明细:签到时把要弹的通知原文存进 sfexpress_detail,签到战报点开时显示;抓 Cookie 时不存
+{
+    const post = $.msg.bind($), capture = typeof $request !== "undefined" && !/^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
+    $.msg = (t = "", s = "", b = "", ...o) => {
+        if (!capture) $.setdata(JSON.stringify({ t: Date.now(), text: [s, b].filter(Boolean).join("\n").slice(0, 4000) }), "sfexpress_detail");
+        return $.merge ? console.log([t, s, b].filter((x) => typeof x === "string" && x).join("\n")) : post(t, s, b, ...o);
+    };
+}
 
 // 补签入口:请求 http://1.1.1.1/checkin/sfexpress 时现跑一次签到,跑完把本脚本的签到状态作为响应返回
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("sfexpress_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-06.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-06.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY = "sfexpress_data";
