@@ -63,7 +63,7 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
     };
 }
 
-const SCRIPT_VERSION = "2026-12-06.r2"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-06.r3"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY = "wps_sid";
@@ -217,11 +217,12 @@ async function main() {
     }
     if (!ran) $.results.push("ℹ️ 所有任务均已关闭(插件设置或 BoxJS)");
 
-    // 通知:结论 + 每个任务一行;摘要:几项成功 + 没完成的任务名(40 字内),各任务明细在通知和签到战报里
-    const okN = $.results.filter((r) => /^✅/.test(r)).length;
-    const bad = $.results.filter((r) => /^(⚠️|❌)/.test(r)).map((r) => r.replace(/^\S+\s*/, "").split(":")[0]);
+    // 通知:结论 + 每个任务一行;摘要:拿到的奖励(「任务 奖励」)+ 最后点名没完成的任务,各任务明细在通知和签到战报里
+    const item = (r) => { const [tag, ...rest] = r.replace(/^\S+\s*/, "").split(":"); return { tag, text: rest.join(":") }; };
+    const got = $.results.filter((r) => /^✅/.test(r)).map(item).map((x) => ({ tag: x.tag, prize: (x.text.match(/^成功\s*(.+)$/) || [])[1] })).filter((x) => x.prize && !/^[(（]/.test(x.prize)); // 「(新序列)」这类括号说明不算奖励
+    const bad = $.results.filter((r) => /^(⚠️|❌)/.test(r)).map((r) => item(r).tag);
     $.msg("WPS", bad.length ? `⚠️ ${bad.length} 项没完成` : "✅ 全部完成", $.results.join("\n")); // $.msg 已把汇总打到日志,不再重复 $.log
-    saveStatus("ok", [`${okN} 项成功`, bad.length && `没完成:${bad.join("、")}`].filter(Boolean).join(" · ").slice(0, 40));
+    saveStatus("ok", [...got.map((x) => `${x.tag} ${x.prize}`), bad.length && `没完成:${bad.join("、")}`].filter(Boolean).join(" · ") || "任务已完成");
 }
 
 // ============ 任务:每日签到(请求体加密)============
