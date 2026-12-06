@@ -34,7 +34,7 @@
 
 const $ = new Env("Paperclip 签到汇总");
 
-const SCRIPT_VERSION = "2026-12-06.r2"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-06.r3"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // 本仓库脚本 [显示名, 状态 key]:登记索引里还没有它们时兜底;没装或从未运行的脚本没有记录,自动跳过
@@ -135,18 +135,19 @@ if (typeof $request !== "undefined" && /\/checkin\/report(\?|$)/.test($request.u
 function collect() {
     const enabled = typeof $argument === "object" && $argument ? $argument : null;
     const today = day(Date.now());
-    const res = { ok: [], cookie: [], fail: [], unused: 0 };
+    const res = { ok: [], cookie: [], fail: [], unused: 0, unusedNames: [] };
     for (const key of keys) {
         if (enabled && own.has(key) && enabled[key.replace(/_status$/, "")] !== true) continue;
         let r;
         try { r = JSON.parse($.getdata(key) || "null"); } catch (e) { r = null; }
         if (!r) continue;
-        if (r.s === "none") { res.unused++; continue; } // 没抓过 Cookie 或没配账号,不算问题
         const name = (registry[key] && registry[key].name) || r.name || own.get(key) || key;
+        if (r.s === "none") { res.unused++; res.unusedNames.push(name); continue; } // 没抓过 Cookie 或没配账号,不算问题
+        const reg = registry[key] || {};
         const label = `${name}${day(r.t) === today ? "" : `(${day(r.t)})`}`; // 不是今天的结果标上日期
-        if (r.s === "ok") res.ok.push({ key, label, text: `${reward(r.msg)}${assetText(r)}` });
-        else if (r.s === "cookie") res.cookie.push({ key, label, clearable: !!COOKIE_KEYS[key] });
-        else res.fail.push({ key, label, text: r.msg || "" });
+        if (r.s === "ok") res.ok.push({ key, label, r, reg, text: `${reward(r.msg)}${assetText(r)}` });
+        else if (r.s === "cookie") res.cookie.push({ key, label, r, reg, text: r.msg || "", clearable: !!COOKIE_KEYS[key] });
+        else res.fail.push({ key, label, r, reg, text: r.msg || "" });
     }
     return res;
 }
@@ -164,9 +165,9 @@ function summarize() {
     $.msg($.name, counts.join(" · "), lines.join("\n"), { openUrl: REPORT_URL });
 }
 
-// 战报页:今天的成功和奖励、失败、需重抓;带 clear=1 时先清掉需重抓脚本的 Cookie(只清它们,其他脚本、账号密码、任务开关都不动)
+// 战报页:今天的成功和奖励、失败、需重抓,点一行展开详情;带 clear=1 时先清掉需重抓脚本的 Cookie(只清它们,其他脚本、账号密码、任务开关都不动)
 function reportPage(clear) {
-    let res = collect();
+    const res = collect();
     const todo = res.cookie.filter((x) => x.clearable);
     let cleared = [];
     if (clear && todo.length) {
@@ -175,20 +176,32 @@ function reportPage(clear) {
         $.log(`[clear] 已清除 ${cleared.join("、")}`);
     }
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    const row = (label, text) => `<li><span>${esc(label)}</span>${text ? `<em>${esc(text)}</em>` : ""}</li>`;
+    const fmt = (t) => new Date(t + 8 * 3600 * 1000).toISOString().slice(5, 16).replace("T", " "); // 北京时间 MM-DD HH:MM
+    const httpLink = (v) => typeof v === "string" && /^(https?|weixin):\/\//i.test(v);
+    const row = (x, short) => {
+        const r = x.r, reg = x.reg;
+        const facts = [["时间", fmt(r.t)], ["结果", r.msg], ["资产", r.asset], ["Cookie 到期", r.exp ? fmt(r.exp) : ""]].filter(([, v]) => v);
+        const acts = [];
+        if (r.s !== "ok" && httpLink(reg.run) && /^http:\/\/1\.1\.1\.1\//.test(reg.run)) acts.push(`<button data-run="${esc(reg.run)}">立即签到</button>`);
+        if (r.s !== "ok" && httpLink(reg.open)) acts.push(`<a href="${esc(reg.open)}">打开 App</a>`);
+        return `<li><details><summary><span class="n">${esc(x.label)}</span><span class="t">${esc(short)}</span></summary><dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>${acts.length ? `<div class="acts">${acts.join("")}</div>` : ""}</details></li>`;
+    };
     const sec = (title, items) => (items.length ? `<h2>${title}</h2><ul>${items.join("")}</ul>` : "");
     const parts = [];
     if (cleared.length) parts.push(`<div class="done">已清除 ${cleared.length} 个脚本的 Cookie:${esc(cleared.join("、"))}。打开 Cookie 抓取合集,进这几个 App 或小程序重新抓取。</div>`);
     const counts = [res.ok.length && `${res.ok.length} 成功`, res.cookie.length && `${res.cookie.length} 需重抓`, res.fail.length && `${res.fail.length} 失败`].filter(Boolean);
-    parts.push(`<h1>签到战报</h1><p class="sub">${esc(counts.join(" · ") || "暂无记录")}${res.unused ? ` · 未使用 ${res.unused} 个` : ""}</p>`);
+    parts.push(`<h1>签到战报</h1><p class="sub">${esc(counts.join(" · ") || "暂无记录")} · 更新于 ${fmt(Date.now()).slice(6)}</p>`);
     if (res.cookie.length) {
-        parts.push(sec("⚠️ 需重新抓取", res.cookie.map((x) => row(x.label, cleared.length && x.clearable ? "已清除,待重抓" : x.clearable ? "" : "账号登录，检查 BoxJS 里的账号"))));
-        if (todo.length && !cleared.length) parts.push(`<a class="btn" href="${REPORT_URL}?clear=1">清除这 ${todo.length} 个脚本的 Cookie</a><p class="sub">只清这几个,其他脚本、账号密码和任务开关都不动。</p>`);
+        parts.push(sec("⚠️ 需重新抓取", res.cookie.map((x) => row(x, cleared.length && x.clearable ? "已清除,待重抓" : x.clearable ? x.text : "账号登录,检查 BoxJS 里的账号"))));
+        if (todo.length && !cleared.length) parts.push(`<a class="btn" href="${REPORT_URL}?clear=1">清除这 ${todo.length} 个脚本的 Cookie</a><p class="note">只清这几个,其他脚本、账号密码和任务开关都不动。</p>`);
     }
-    parts.push(sec("❌ 失败", res.fail.map((x) => row(x.label, x.text))));
-    parts.push(sec("✅ 成功", res.ok.map((x) => row(x.label, x.text))));
+    parts.push(sec("❌ 失败", res.fail.map((x) => row(x, x.text))));
+    parts.push(sec("✅ 成功", res.ok.map((x) => row(x, x.text))));
+    if (res.unused) parts.push(`<details class="unused"><summary>未使用 ${res.unused} 个</summary><p>${esc(res.unusedNames.join("、"))}</p><p class="note">没抓过 Cookie 或没配账号的脚本。</p></details>`);
     if (!res.ok.length && !res.cookie.length && !res.fail.length) parts.push(`<p>签到脚本运行一次后会自动登记。</p>`);
-    const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>签到战报</title><style>body{font:16px/1.5 -apple-system,sans-serif;margin:0;padding:20px 16px 40px;color:#1c1c1e;background:#f2f2f7}h1{font-size:26px;margin:0}h2{font-size:15px;color:#8e8e93;font-weight:600;margin:24px 4px 8px}.sub{color:#8e8e93;margin:4px 0 0}ul{list-style:none;margin:0;padding:0;background:#fff;border-radius:12px;overflow:hidden}li{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:.5px solid #e5e5ea}li:last-child{border:0}li em{font-style:normal;color:#8e8e93;text-align:right}.btn{display:block;text-align:center;margin:16px 0 4px;padding:14px;border-radius:12px;background:#ff3b30;color:#fff;text-decoration:none;font-weight:600}.done{background:#e8f8ec;color:#1b7a34;padding:12px 16px;border-radius:12px;margin-bottom:16px}@media(prefers-color-scheme:dark){body{color:#f2f2f7;background:#000}ul{background:#1c1c1e}li{border-color:#38383a}.done{background:#0f3d1c;color:#7ee29a}}</style></head><body>${parts.join("")}</body></html>`;
+    const css = `body{font:16px/1.45 -apple-system,sans-serif;margin:0;padding:20px 16px 48px;color:#1c1c1e;background:#f2f2f7}h1{font-size:28px;margin:0}h2{font-size:14px;color:#8e8e93;font-weight:600;margin:26px 6px 8px}.sub,.note{color:#8e8e93;margin:4px 2px 0;font-size:14px}ul{list-style:none;margin:0;padding:0;background:#fff;border-radius:12px;overflow:hidden}li{border-bottom:.5px solid #e5e5ea}li:last-child{border:0}summary{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}li summary::after{content:"›";color:#c7c7cc;font-size:20px;line-height:1;transition:transform .2s}li details[open] summary::after{transform:rotate(90deg)}.n{flex:none;white-space:nowrap;font-weight:500}.t{flex:1;text-align:right;color:#8e8e93;word-break:break-all}dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;padding:0 16px 12px;font-size:14px}dt{color:#8e8e93}dd{margin:0;word-break:break-all}.acts{display:flex;gap:10px;padding:0 16px 14px}.acts a,.acts button{flex:1;font:inherit;font-size:15px;padding:9px;border-radius:10px;border:0;background:#e5e5ea;color:#007aff;text-align:center;text-decoration:none}.btn{display:block;text-align:center;margin:14px 0 4px;padding:14px;border-radius:12px;background:#ff3b30;color:#fff;text-decoration:none;font-weight:600}.done{background:#e8f8ec;color:#1b7a34;padding:12px 16px;border-radius:12px;margin-bottom:16px}.unused{margin-top:26px;color:#8e8e93}.unused summary{padding:0 6px;font-size:14px;font-weight:600}.unused p{margin:8px 6px 0;font-size:14px}@media(prefers-color-scheme:dark){body{color:#f2f2f7;background:#000}ul{background:#1c1c1e}li{border-color:#38383a}.acts a,.acts button{background:#2c2c2e;color:#0a84ff}.done{background:#0f3d1c;color:#7ee29a}}`;
+    const js = `document.querySelectorAll("button[data-run]").forEach(b=>b.onclick=()=>{b.disabled=true;b.textContent="签到中…";fetch(b.dataset.run,{cache:"no-store"}).then(()=>location.replace(location.pathname)).catch(()=>{b.textContent="失败,稍后再试";b.disabled=false})})`;
+    const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>签到战报</title><style>${css}</style></head><body>${parts.join("")}<script>${js}</script></body></html>`;
     $.done({ response: { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }, body: html } });
 }
 
@@ -297,7 +310,7 @@ function hash(str) {
 function reward(msg) {
     const m = String(msg || "").trim();
     if (/^今日已签/.test(m)) return "今日已签";
-    return m.replace(/^签到成功\s*/, "") || "签到成功";
+    return m.replace(/^签到成功[\s,，、:：;；·]*/, "") || "签到成功";
 }
 
 // 资产数值(如「积分 735」);奖励文字里已经写了就不重复
