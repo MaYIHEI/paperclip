@@ -72,16 +72,16 @@ const $ = new Env("QQ音乐");
 
 // 签到合集开启「统一通知」时不单独弹通知,结果由签到汇总统一发送
 $.merge = typeof $argument === "object" && !!$argument && $argument.merge === true;
-// 签到明细:签到时把要弹的通知原文存进 qqmusic_detail,签到战报点开时显示;抓 Cookie 时不存
+// 签到明细:签到时把要弹的通知原文存进 qqmusic_detail(一次运行弹多条就拼在一起),签到战报点开时显示;抓 Cookie 时不存
 {
-    const post = $.msg.bind($), capture = typeof $request !== "undefined" && !/^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
+    const post = $.msg.bind($), sent = [], capture = typeof $request !== "undefined" && !/^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
     $.msg = (t = "", s = "", b = "", ...o) => {
-        if (!capture) $.setdata(JSON.stringify({ t: Date.now(), text: [s, b].filter(Boolean).join("\n").slice(0, 4000) }), "qqmusic_detail");
+        if (!capture) sent.push([s, b].filter(Boolean).join("\n")), $.setdata(JSON.stringify({ t: Date.now(), text: sent.join("\n\n").slice(0, 4000) }), "qqmusic_detail");
         return $.merge ? console.log([t, s, b].filter((x) => typeof x === "string" && x).join("\n")) : post(t, s, b, ...o);
     };
 }
 
-const SCRIPT_VERSION = "2026-12-06.r2"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-07.r1"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY = "qqmusic_data"; // { uin, authst, refresh_key, login_type, coin_act_id, coin_scene_id, ts }
@@ -1646,7 +1646,7 @@ async function sendMsg(message) {
     } else {
         const lines = message.split("\n");
         const n = (re) => lines.filter((l) => re.test(l)).length;
-        $.msg($.name, n(/^❌/) ? `❌ ${n(/^❌/)} 项失败` : n(/^⚠️/) ? `⚠️ ${n(/^⚠️/)} 项没完成` : "✅ 完成", message);
+        $.msg($.name, n(/^🚫/) ? "🚫 需要重新抓取" : n(/^❌/) ? `❌ ${n(/^❌/)} 项失败` : n(/^⚠️/) ? `⚠️ ${n(/^⚠️/)} 项没完成` : "✅ 完成", message);
     }
 }
 
