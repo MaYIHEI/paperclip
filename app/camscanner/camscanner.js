@@ -65,7 +65,7 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
     };
 }
 
-const SCRIPT_VERSION = "2026-12-07.r1";
+const SCRIPT_VERSION = "2026-12-07.r2";
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY     = 'camscanner_data';
@@ -188,8 +188,8 @@ function debug(content, title = "debug") {
                 prizes.push('❓ 异常');
             }
 
-            // 拉开间隔避限频
-            if (i < info.day_count - 1) await sleep(4000);
+            // 拉开间隔避限频:实测间隔 4s 第 2、3 次都会 109,等 5s 重试才过
+            if (i < info.day_count - 1) await sleep(10000);
         }
 
         const summary = prizes.map((p, i) => `第${i + 1}次: ${p}`).join(' · ');
