@@ -269,7 +269,7 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
 1. 签到结束用 `checkinReport` 写状态（`s` / `msg` / `asset`，能算出来再写 `exp`），登记里带 `run`（立即签到地址）和 `open`（打开 App）
 2. 「统一通知」那一行用上面的片段
 3. `app/summary/summary.js`：`SCRIPTS` 加 `[显示名, "<id>_status"]`；`COOKIE_KEYS` 加这个脚本「清除 Cookie」时会删的键（靠账号密码登录的不加）
-4. 签到合集插件加开关、定时和立即签到规则；Cookie 抓取合集加抓取规则
+4. 签到合集插件加开关、定时和立即签到规则，并把新开关 `${<id>}` 同时加进「签到汇总」定时和「签到战报」两条规则的参数里（漏了的话汇总或战报会当它关着、不显示）；Cookie 抓取合集加抓取规则
 
 ## 🏷️ 状态徽章约定
 
