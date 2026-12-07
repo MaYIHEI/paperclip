@@ -7,7 +7,7 @@
  * @Author: @773075692 <https://github.com/773075692/agentrouter-checkin>
  * @Modifier: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-10-28
+ * @Updated: 2026-12-07
  *
  * ===== Loon =====
  * [Argument]
@@ -44,8 +44,15 @@ const $ = new Env("AgentRouter");
 
 // 签到合集开启「统一通知」时不单独弹通知,结果由签到汇总统一发送
 $.merge = typeof $argument === "object" && !!$argument && $argument.merge === true;
-if ($.merge) $.msg = (...a) => console.log(a.filter((x) => typeof x === "string" && x).join("\n"));
-const SCRIPT_VERSION = "2026-10-28.r3";
+// 签到明细:签到时把要弹的通知原文存进 agentrouter_detail(一次运行弹多条就拼在一起),签到战报点开时显示;抓 Cookie 时不存
+{
+    const post = $.msg.bind($), sent = [], capture = typeof $request !== "undefined" && !/^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
+    $.msg = (t = "", s = "", b = "", ...o) => {
+        if (!capture) sent.push([s, b].filter(Boolean).join("\n")), $.setdata(JSON.stringify({ t: Date.now(), text: sent.join("\n\n").slice(0, 4000) }), "agentrouter_detail");
+        return $.merge ? console.log([t, s, b].filter((x) => typeof x === "string" && x).join("\n")) : post(t, s, b, ...o);
+    };
+}
+const SCRIPT_VERSION = "2026-12-07.r1";
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const USER_KEY = "agentrouter_username";
