@@ -34,7 +34,7 @@
 
 const $ = new Env("Paperclip 签到汇总");
 
-const SCRIPT_VERSION = "2026-12-07.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-07.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // 本仓库脚本 [显示名, 状态 key]:登记索引里还没有它们时兜底;没装或从未运行的脚本没有记录,自动跳过
@@ -63,6 +63,7 @@ const SCRIPTS = [
     ["百度网盘", "baidunetdisk_status"],
     ["徕芬", "laifen_status"],
     ["顺丰速运", "sfexpress_status"],
+    ["华住会", "huazhu_status"],
     ["泡泡玛特", "ppmt_status"],
     ["泡泡抽盒机", "popbox_status"],
     ["途虎养车", "tuhu_status"],
@@ -101,6 +102,7 @@ const COOKIE_KEYS = {
     baidunetdisk_status: ["baidunetdisk_data", "baidunetdisk_track"],
     laifen_status: ["laifen_data"],
     sfexpress_status: ["sfexpress_data"],
+    huazhu_status: ["huazhu_token"],
     ppmt_status: ["ppmt_data"],
     popbox_status: ["popbox_token", "popbox_xsign"],
     tuhu_status: ["tuhu_token", "tuhu_blackbox"],
