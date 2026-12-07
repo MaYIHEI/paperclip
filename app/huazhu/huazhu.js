@@ -67,7 +67,7 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("huazhu_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-07.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-07.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_TOKEN = "huazhu_token";
@@ -98,8 +98,8 @@ if (typeof $request !== "undefined" && !CHECKIN_RUN) {
         try {
             await main();
         } catch (e) {
-            saveStatus("fail", String(e));
-            $.msg($.name, "❌ 运行异常", String(e));
+            saveStatus("fail", String(e).slice(0, 40));
+            $.msg($.name, "❌ 运行异常", `❌ ${String(e).slice(0, 200)}`);
         }
     })().finally(() => $.done());
 }
@@ -130,7 +130,7 @@ async function main() {
     const token = $.getdata(KEY_TOKEN);
     if (!token) {
         saveStatus("none", "未抓取 Cookie");
-        $.msg($.name, "🚫 缺少 Cookie", "请先开启重写规则，打开华住会 App →「会员」页 → 点「签到」");
+        $.msg($.name, "🚫 缺少 Cookie", "ℹ️ 抓取:开启重写规则，打开华住会 App →「会员」页 → 点「签到」");
         return;
     }
     const headers = { ...HEADERS, "cookie": `userToken=${token}` };
@@ -139,20 +139,21 @@ async function main() {
     const head = await request(`${API}/game/sign_header`, headers);
     if (!head) {
         saveStatus("fail", "签到状态查询无响应");
-        $.msg($.name, "❌ 网络无响应", "签到状态查询失败，稍后手动运行一次");
+        $.msg($.name, "❌ 网络无响应", "❌ 签到状态查询:无响应，稍后手动运行一次");
         return;
     }
     if (authFailed(head)) return;
     if (head.code !== 200 || !head.content) {
-        const m = head.message || JSON.stringify(head).slice(0, 200);
-        saveStatus("fail", `签到状态查询失败 ${m}`);
-        $.msg($.name, "❌ 签到状态查询失败", m);
+        $.log(`[ERROR] 签到状态查询失败: ${JSON.stringify(head).slice(0, 300)}`);
+        const m = `签到状态查询失败 ${head.message || `code=${head.code}`}`.slice(0, 40);
+        saveStatus("fail", m);
+        $.msg($.name, "❌ 运行异常", `❌ ${m}`);
         return;
     }
     if (head.content.signToday) {
         const c = head.content;
         saveStatus("ok", "今日已签到", c.memberPoint);
-        $.msg($.name, "✨ 今日已签到", `ℹ️ 今年已签 ${c.yearSignInCount} 天\n积分 ${c.memberPoint}`);
+        $.msg($.name, "✨ 今日已签到", `✅ 每日签到:今日已签\nℹ️ 今年已签:${c.yearSignInCount} 天\n积分 ${c.memberPoint}`);
         return;
     }
 
@@ -160,21 +161,22 @@ async function main() {
     const res = await request(`${API}/game/sign_in?date=${Math.floor(Date.now() / 1000)}`, headers);
     if (!res) {
         saveStatus("fail", "签到请求无响应");
-        $.msg($.name, "❌ 网络无响应", "签到请求失败，稍后手动运行一次");
+        $.msg($.name, "❌ 网络无响应", "❌ 每日签到:无响应，稍后手动运行一次");
         return;
     }
     if (authFailed(res)) return;
     const d = res.content || {};
     if (String(res.businessCode) === "5004") {
         saveStatus("ok", "今日已签到", head.content.memberPoint);
-        $.msg($.name, "✨ 今日已签到", `积分 ${head.content.memberPoint}`);
+        $.msg($.name, "✨ 今日已签到", `✅ 每日签到:今日已签\n积分 ${head.content.memberPoint}`);
         return;
     }
     if (res.code !== 200 || !d.signResult) {
         // 命中风控时服务端要求先过滑块验证,脚本做不了,需要进 App 手动签
-        const m = d.riskResult ? "触发风控验证，请打开 App 手动签到" : (res.message || JSON.stringify(res).slice(0, 200));
+        $.log(`[ERROR] 签到失败: ${JSON.stringify(res).slice(0, 300)}`);
+        const m = (d.riskResult ? "触发风控验证，请打开 App 手动签到" : `签到失败 ${res.message || `code=${res.code}`}`).slice(0, 40);
         saveStatus("fail", m);
-        $.msg($.name, "❌ 签到失败", m);
+        $.msg($.name, "❌ 签到失败", `❌ 每日签到:${m}`);
         return;
     }
 
@@ -183,8 +185,9 @@ async function main() {
     const c = (after && after.content) || {};
     const point = c.memberPoint !== undefined ? c.memberPoint : head.content.memberPoint + (d.point || 0);
     const lines = [`✅ 每日签到:积分+${d.point}`];
-    if (c.againSignInDays) lines.push(`ℹ️ 再签 ${c.againSignInDays} 天领连签奖励`);
-    lines.push(`今年已签 ${d.yearSignInCount} 天 · 积分 ${point}`);
+    lines.push(`ℹ️ 今年已签:${d.yearSignInCount} 天`);
+    if (c.againSignInDays) lines.push(`ℹ️ 连签奖励:再签 ${c.againSignInDays} 天`);
+    lines.push(`积分 ${point}`);
     saveStatus("ok", `+${d.point} 积分 · 今年已签 ${d.yearSignInCount} 天`, point);
     $.msg($.name, "✅ 签到成功", lines.join("\n"));
 }
@@ -193,7 +196,7 @@ async function main() {
 function authFailed(r) {
     if (String(r.code) !== "1003" && String(r.businessCode) !== "1003") return false;
     saveStatus("cookie", "登录已失效");
-    $.msg($.name, "🚫 Cookie 已失效", "请打开华住会 App →「会员」页 → 点「签到」重新抓取");
+    $.msg($.name, "🚫 Cookie 已失效", "❌ 登录:已失效\nℹ️ 重新抓取:打开华住会 App →「会员」页 → 点「签到」");
     return true;
 }
 
