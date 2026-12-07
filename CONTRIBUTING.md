@@ -254,11 +254,11 @@ $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 ```js
 $.merge = typeof $argument === "object" && !!$argument && $argument.merge === true;
-// 签到明细:签到时把要弹的通知原文存进 <id>_detail,签到战报点开时显示;抓 Cookie 时不存
+// 签到明细:签到时把要弹的通知原文存进 <id>_detail(一次运行弹多条就拼在一起),签到战报点开时显示;抓 Cookie 时不存
 {
-    const post = $.msg.bind($), capture = typeof $request !== "undefined" && !/^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
+    const post = $.msg.bind($), sent = [], capture = typeof $request !== "undefined" && !/^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
     $.msg = (t = "", s = "", b = "", ...o) => {
-        if (!capture) $.setdata(JSON.stringify({ t: Date.now(), text: [s, b].filter(Boolean).join("\n").slice(0, 4000) }), "<id>_detail");
+        if (!capture) sent.push([s, b].filter(Boolean).join("\n")), $.setdata(JSON.stringify({ t: Date.now(), text: sent.join("\n\n").slice(0, 4000) }), "<id>_detail");
         return $.merge ? console.log([t, s, b].filter((x) => typeof x === "string" && x).join("\n")) : post(t, s, b, ...o);
     };
 }
