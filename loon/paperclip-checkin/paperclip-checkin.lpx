@@ -44,7 +44,7 @@ wedome = switch,true,tag=【味多美】签到
 lhtj = switch,true,tag=【龙湖天街】签到
 ppmt = switch,true,tag=【泡泡玛特】签到
 linli = switch,true,tag=【林里】签到
-youzan = switch,true,tag=【有赞】签到
+youzan = switch,true,tag=【影视飓风】签到
 push_key = input,"",tag=【小组件推送】推送密钥,desc=选填。填「复制 Loon 插件参数」里 push_key= 后面的值；发送密钥需勾选 widgets:reload、activities:start、activities:read-state、activities:update、activities:end 五项；留空则不推送，汇总照常；推送跟着签到汇总走，需打开「统一通知」
 widget_targets = input,"",tag=【小组件推送】小组件 ID,desc=选填。填 widget_targets= 后面的值，多个用英文逗号分隔
 activity_start_target = input,"",tag=【小组件推送】实时活动 ID,desc=选填。填 activity_start_target= 后面的值；填了会在锁屏开启或更新当天的签到实时活动
@@ -78,7 +78,7 @@ cron "37 8 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/papercl
 cron "40 8 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/laifen/laifen.js", {${merge}}) with tag="徕芬签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/laifen.png", enable=${laifen}
 cron "45 8 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/sfexpress/sfexpress.js", {${merge}}) with tag="顺丰速运签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/sfexpress.png", enable=${sfexpress}
 cron "50 8 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/huazhu/huazhu.js", {${merge}}) with tag="华住会签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/htinns.png", enable=${huazhu}
-cron "55 8 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js", {${merge}}) with tag="有赞签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/youzan.png", enable=${youzan}
+cron "55 8 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js", {${merge}}) with tag="影视飓风签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/youzan.png", enable=${youzan}
 cron "0 9 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/agentrouter/agentrouter.js", {${merge}}) with tag="AgentRouter 签到", img_url="https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/agentrouter/icon.png", timeout=300, enable=${agentrouter}
 cron "5 9 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/youpin/youpin.js", {${merge}}) with tag="小米有品签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/youpin.png", enable=${youpin}
 cron "20 9 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/tingtingfm/tingtingfm.js", {${merge}}) with tag="听听FM 签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/tingtingfm.png", enable=${tingtingfm}
@@ -128,4 +128,4 @@ request if ${url} ~= /^http:\/\/1\.1\.1\.1\/checkin\/wedome(\?|$)/i then script(
 request if ${url} ~= /^http:\/\/1\.1\.1\.1\/checkin\/lhtj(\?|$)/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/lhtj/lhtj.js", {${merge}}) with tag="小组件 · 龙湖天街", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/paperclip-widget.png", timeout=60, enable=${lhtj}
 request if ${url} ~= /^http:\/\/1\.1\.1\.1\/checkin\/ppmt(\?|$)/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/ppmt/ppmt.js", {${merge}}) with tag="小组件 · 泡泡玛特", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/paperclip-widget.png", timeout=60, enable=${ppmt}
 request if ${url} ~= /^http:\/\/1\.1\.1\.1\/checkin\/linli(\?|$)/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/linli/linli.js", {${merge}}) with tag="小组件 · 林里", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/paperclip-widget.png", timeout=60, enable=${linli}
-request if ${url} ~= /^http:\/\/1\.1\.1\.1\/checkin\/youzan(\?|$)/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js", {${merge}}) with tag="小组件 · 有赞", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/paperclip-widget.png", timeout=60, enable=${youzan}
+request if ${url} ~= /^http:\/\/1\.1\.1\.1\/checkin\/youzan(\?|$)/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js", {${merge}}) with tag="小组件 · 影视飓风", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/paperclip-widget.png", timeout=60, enable=${youzan}
