@@ -1,8 +1,8 @@
 /**
- * 有赞 · 有赞商城小程序每日签到领积分(影视飓风等,支持多个店铺)
+ * 影视飓风 · 影视飓风 Club 小程序每日签到领积分
  *
- * 抓取:打开店铺小程序 → 进「每日签到」页,自动抓登录 Cookie(每个店铺各进一次)
- * 签到:cron 定时给已抓的店铺逐个签到
+ * 抓取:打开影视飓风 Club 小程序 → 进「每日签到」页,自动抓登录 Cookie
+ * 签到:cron 定时自动签到
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
@@ -12,45 +12,45 @@
  * [MITM]
  * hostname = h5.youzan.com
  * [Script]
- * request if ${url} ~= /^https:\/\/h5\.youzan\.com\/wscump\/checkin\/get_activity_by_yzuid_v2\.json/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js") with tag="有赞 Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/youzan.png"
- * cron "55 8 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js") with tag="有赞签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/youzan.png"
+ * request if ${url} ~= /^https:\/\/h5\.youzan\.com\/wscump\/checkin\/get_activity_by_yzuid_v2\.json\?.*app_id=wx92782ef90ebc836d/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js") with tag="影视飓风 Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/youzan.png"
+ * cron "55 8 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js") with tag="影视飓风签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/youzan.png"
  *
  * ===== Surge =====
  * [MITM]
  * hostname = %APPEND% h5.youzan.com
  * [Script]
- * 有赞 Cookie = type=http-request,pattern=^https:\/\/h5\.youzan\.com\/wscump\/checkin\/get_activity_by_yzuid_v2\.json,requires-body=false,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/youzan.png
- * 有赞签到 = type=cron,cronexp=55 8 * * *,timeout=60,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/youzan.png
+ * 影视飓风 Cookie = type=http-request,pattern=^https:\/\/h5\.youzan\.com\/wscump\/checkin\/get_activity_by_yzuid_v2\.json\?.*app_id=wx92782ef90ebc836d,requires-body=false,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/youzan.png
+ * 影视飓风签到 = type=cron,cronexp=55 8 * * *,timeout=60,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/youzan.png
  *
  * ===== Quantumult X =====
  * [MITM]
  * hostname = h5.youzan.com
  * [rewrite_local]
- * ^https:\/\/h5\.youzan\.com\/wscump\/checkin\/get_activity_by_yzuid_v2\.json url script-request-header https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js
+ * ^https:\/\/h5\.youzan\.com\/wscump\/checkin\/get_activity_by_yzuid_v2\.json\?.*app_id=wx92782ef90ebc836d url script-request-header https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js
  * [task_local]
- * 55 8 * * * https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js, tag=有赞签到, img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/youzan.png, enabled=true
+ * 55 8 * * * https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js, tag=影视飓风签到, img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/youzan.png, enabled=true
  *
  * ===== Stash =====
  * cron:
  *   script:
- *     - name: 有赞签到
+ *     - name: 影视飓风签到
  *       cron: '55 8 * * *'
  *       timeout: 60
  * http:
  *   mitm:
  *     - "h5.youzan.com"
  *   script:
- *     - match: ^https:\/\/h5\.youzan\.com\/wscump\/checkin\/get_activity_by_yzuid_v2\.json
- *       name: 有赞 Cookie
+ *     - match: ^https:\/\/h5\.youzan\.com\/wscump\/checkin\/get_activity_by_yzuid_v2\.json\?.*app_id=wx92782ef90ebc836d
+ *       name: 影视飓风 Cookie
  *       type: request
  *       require-body: false
  * script-providers:
- *   有赞签到:
+ *   影视飓风签到:
  *     url: https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/miniprogram/youzan/youzan.js
  *     interval: 86400
  */
 
-const $ = new Env("有赞");
+const $ = new Env("影视飓风");
 
 // 签到合集开启「统一通知」时不单独弹通知,结果由签到汇总统一发送
 $.merge = typeof $argument === "object" && !!$argument && $argument.merge === true;
@@ -67,16 +67,16 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("youzan_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-08.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-08.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
-const CK_KEY = "youzan_data"; // {kdtId: {name, appId, checkinId, token, extra}}
+const CK_KEY = "youzan_data"; // {appId, kdtId, checkinId, token, extra}
 const CLEAR_KEY = "youzan_clear";
 const DEBUG_KEY = "youzan_debug";
 const STATUS_KEY = "youzan_status";
 const API = "https://h5.youzan.com";
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.81(0x18005126) NetType/WIFI Language/zh_CN";
-const CAPTURE_HINT = "ℹ️ 重新抓取:打开店铺小程序 → 进「每日签到」页";
+const CAPTURE_HINT = "ℹ️ 重新抓取:打开影视飓风 Club 小程序 → 进「每日签到」页";
 
 if (typeof $request !== "undefined" && !CHECKIN_RUN) {
     getCookie();
@@ -108,100 +108,70 @@ function getCookie() {
         $.log(`[WARN] 缺字段,跳过 kdt_id=${q.kdt_id} app_id=${q.app_id} checkinId=${q.checkinId} token=${!!q.access_token} extra=${!!extra}`);
         return;
     }
-    const all = loadShops();
-    const old = all[q.kdt_id] || {};
+    const old = parseJSON($.getdata(CK_KEY)) || {};
     // 进签到页会连发几次同一请求,凭据没变就不重复通知
     if (old.token === q.access_token && old.extra === extra && old.checkinId === q.checkinId) {
         $.log("[INFO] Cookie 未变化");
         return;
     }
-    all[q.kdt_id] = { name: old.name, appId: q.app_id, checkinId: q.checkinId, token: q.access_token, extra };
-    $.setdata(JSON.stringify(all), CK_KEY);
+    $.setdata(JSON.stringify({ appId: q.app_id, kdtId: q.kdt_id, checkinId: q.checkinId, token: q.access_token, extra }), CK_KEY);
     $.setdata("", STATUS_KEY); // 新 Cookie 待签到验证,先撤掉旧的结果
-    $.msg($.name, "✅ 有赞 Cookie 获取成功", `店铺:${old.name || q.kdt_id}\n已抓店铺:${Object.keys(all).length} 个`);
+    $.msg($.name, "✅ 影视飓风 Cookie 获取成功", `access_token: ${mask(q.access_token)}`);
 }
 
 // ─── 签到 ────────────────────────────────────────────────────────────────────
 async function main() {
-    const all = loadShops();
-    const ids = Object.keys(all);
-    if (!ids.length) {
+    const ck = parseJSON($.getdata(CK_KEY));
+    if (!ck || !ck.token) {
         saveStatus("none", "未抓取 Cookie");
-        $.msg($.name, "🚫 缺少 Cookie", "ℹ️ 抓取:开启重写规则，打开店铺小程序 → 进「每日签到」页");
+        $.msg($.name, "🚫 缺少 Cookie", "ℹ️ 抓取:开启重写规则，打开影视飓风 Club 小程序 → 进「每日签到」页");
         return;
     }
-
-    const results = [];
-    for (const id of ids) results.push(await signShop(id, all[id]));
-    $.setdata(JSON.stringify(all), CK_KEY); // 签到时补上的店铺名写回
-
-    const bad = results.filter((r) => r.s !== "ok");
-    const good = results.filter((r) => r.s === "ok");
-    const s = bad.some((r) => r.s === "cookie") ? "cookie" : bad.length ? "fail" : "ok";
-    let msg;
-    if (!good.length) msg = bad.length === 1 ? bad[0].sum : bad.map((r) => `${r.name} ${r.sum}`).join(" · ");
-    else if (good.every((r) => r.already) && !bad.length) msg = `今日已签到 · ${good.map((r) => r.name).join(" · ")}`;
-    else {
-        msg = good.filter((r) => !r.already).map((r) => `${r.name} ${r.sum}`).join(" · ") || good.map((r) => `${r.name} 今日已签`).join(" · ");
-        if (bad.length) msg += ` · 没完成:${bad.map((r) => r.name).join("、")}`;
-    }
-    saveStatus(s, msg);
-
-    const sub = s === "cookie" ? "🚫 Cookie 已失效" : s === "fail" ? "❌ 签到失败" : good.every((r) => r.already) ? "✨ 今日已签到" : "✅ 签到成功";
-    const lines = results.map((r) => r.line);
-    if (s === "cookie") lines.push(CAPTURE_HINT);
-    $.msg($.name, sub, lines.join("\n"));
-}
-
-// 签一个店铺,返回 {name, s, already, sum(摘要), line(通知行)}
-async function signShop(id, shop) {
-    const qs = `app_id=${shop.appId}&kdt_id=${id}&access_token=${shop.token}`;
-    const headers = { "content-type": "application/json", "extra-data": shop.extra, "user-agent": UA, "referer": `https://servicewechat.com/${shop.appId}/18/page-frame.html` };
-
-    if (!shop.name) {
-        const meta = await request(`${API}/wscdeco/shop/get-shop-meta-info-by-kdtId.json?${qs}`, headers);
-        if (meta && meta.data && meta.data.shopName) shop.name = meta.data.shopName;
-    }
-    const name = shop.name || `店铺 ${id}`;
-    const fail = (s, sum) => ({ name, s, sum, line: `❌ ${name}:${sum}` });
+    const qs = `checkinId=${ck.checkinId}&app_id=${ck.appId}&kdt_id=${ck.kdtId}&access_token=${ck.token}`;
+    const headers = { "content-type": "application/json", "extra-data": ck.extra, "user-agent": UA, "referer": `https://servicewechat.com/${ck.appId}/18/page-frame.html` };
+    const fail = (s, m) => {
+        saveStatus(s, m);
+        $.msg($.name, s === "cookie" ? "🚫 Cookie 已失效" : "❌ 签到失败", s === "cookie" ? `❌ 登录:已失效\n${CAPTURE_HINT}` : `❌ 每日签到:${m}`);
+    };
+    const already = (days) => {
+        const tail = days ? ` · 连签 ${days} 天` : "";
+        saveStatus("ok", `今日已签到${tail}`);
+        $.msg($.name, "✨ 今日已签到", `✅ 每日签到:今日已签${days ? `\nℹ️ 连续签到:${days} 天` : ""}`);
+    };
 
     // 1. 查今日签到状态
-    const info = await request(`${API}/wscump/checkin/get_activity_by_yzuid_v2.json?checkinId=${shop.checkinId}&${qs}`, headers);
+    const info = await request(`${API}/wscump/checkin/get_activity_by_yzuid_v2.json?${qs}`, headers);
     if (!info) return fail("fail", "签到状态查询无响应，稍后手动运行一次");
     if (info.code !== 0 || !info.data) {
-        $.log(`[ERROR] ${name} 签到状态查询失败: ${JSON.stringify(info).slice(0, 300)}`);
+        $.log(`[ERROR] 签到状态查询失败: ${JSON.stringify(info).slice(0, 300)}`);
         return fail("fail", `签到状态查询失败 ${info.msg || `code=${info.code}`}`.slice(0, 40));
     }
-    if (info.data.isOpen === false) return fail("fail", "店铺签到活动已关闭");
-    if (info.data.isCheckin) return already(name, info.data.continuesDay);
+    if (info.data.isOpen === false) return fail("fail", "签到活动已关闭");
+    if (info.data.isCheckin) return already(info.data.continuesDay);
 
     // 2. 签到(登录失效时服务端拿不到用户,状态查询照样回「未签」,要到这一步才报错)
-    const res = await request(`${API}/wscump/checkin/checkinV2.json?checkinId=${shop.checkinId}&${qs}`, headers);
+    const res = await request(`${API}/wscump/checkin/checkinV2.json?${qs}`, headers);
     if (!res) return fail("fail", "签到请求无响应，稍后手动运行一次");
-    if (res.code === 1000030071) return already(name, info.data.continuesDay);
+    if (res.code === 1000030071) return already(info.data.continuesDay);
     if (res.code === 1000000002 || /userId/.test(res.msg || "")) return fail("cookie", "登录已失效");
     const d = res.data || {};
     if (res.code !== 0 || !d.success) {
-        $.log(`[ERROR] ${name} 签到失败: ${JSON.stringify(res).slice(0, 300)}`);
+        $.log(`[ERROR] 签到失败: ${JSON.stringify(res).slice(0, 300)}`);
         return fail("fail", `签到失败 ${res.msg || `code=${res.code}`}`.slice(0, 40));
     }
     const reward = (d.list || []).filter((x) => x.isSuccess !== false).map((x) => (x.infos && x.infos.title) || "").filter(Boolean).join("、") || "成功";
 
     // 3. 签到后再查一次连签天数
-    const after = await request(`${API}/wscump/checkin/get_activity_by_yzuid_v2.json?checkinId=${shop.checkinId}&${qs}`, headers);
+    const after = await request(`${API}/wscump/checkin/get_activity_by_yzuid_v2.json?${qs}`, headers);
     const days = after && after.data && after.data.continuesDay;
-    const tail = days ? ` · 连签 ${days} 天` : "";
-    return { name, s: "ok", already: false, sum: `+${reward}${tail}`, line: `✅ ${name}:签到成功 +${reward}${tail}` };
-}
-
-function already(name, days) {
-    const tail = days ? ` · 连签 ${days} 天` : "";
-    return { name, s: "ok", already: true, sum: `今日已签${tail}`, line: `✅ ${name}:今日已签${tail}` };
+    saveStatus("ok", `+${reward}${days ? ` · 连签 ${days} 天` : ""}`);
+    $.msg($.name, "✅ 签到成功", `✅ 每日签到:+${reward}${days ? `\nℹ️ 连续签到:${days} 天` : ""}`);
 }
 
 // ─── 工具函数 ─────────────────────────────────────────────────────────────────
-function loadShops() {
-    return parseJSON($.getdata(CK_KEY)) || {};
+function mask(s) {
+    if (!s || s.length < 12) return "***";
+    return s.slice(0, 6) + "..." + s.slice(-4);
 }
 
 function query(url) {
@@ -238,7 +208,7 @@ function saveStatus(s, msg) {
         const old = parseJSON($.getdata(STATUS_KEY));
         if (old && old.s === "ok" && !/^今日已/.test(old.msg) && day(old.t) === day(Date.now())) keep = old;
     }
-    checkinReport(STATUS_KEY, keep ? keepReward(keep, rec) : rec, { name: "有赞", author: "MaYIHEI", run: "http://1.1.1.1/checkin/youzan", open: "weixin://" });
+    checkinReport(STATUS_KEY, keep ? keepReward(keep, rec) : rec, { name: "影视飓风", author: "MaYIHEI", run: "http://1.1.1.1/checkin/youzan", open: "weixin://" });
 }
 
 // 北京时间 YYYY-MM-DD
