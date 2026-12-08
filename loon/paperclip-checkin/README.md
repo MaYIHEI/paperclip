@@ -65,6 +65,7 @@ https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/pape
 | 2026-11-18 | 小组件规则名字只写「小组件 · 脚本名」，并用统一的小组件图标，和定时签到区分开 |
 | 2026-12-06 | 加入顺丰速运 |
 | 2026-12-07 | 加入华住会 |
+| 2026-12-08 | 加入有赞（影视飓风等有赞商城小程序） |
 
 ## 已知限制
 
