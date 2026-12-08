@@ -34,7 +34,7 @@
 
 const $ = new Env("Paperclip 签到汇总");
 
-const SCRIPT_VERSION = "2026-12-08.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-08.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // 本仓库脚本 [显示名, 状态 key]:登记索引里还没有它们时兜底;没装或从未运行的脚本没有记录,自动跳过
@@ -74,7 +74,7 @@ const SCRIPTS = [
     ["味多美", "wedome_status"],
     ["北京华联", "bhg_status"],
     ["林里", "linli_status"],
-    ["有赞", "youzan_status"],
+    ["影视飓风", "youzan_status"],
 ];
 
 // 一键清除用:各脚本「清除 Cookie」时自己会删的键,照抄各脚本的清除逻辑;AgentRouter 靠账号登录,不在这里清
