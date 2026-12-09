@@ -28,7 +28,7 @@ hostname = interface3.music.163.com
 [Script]
 request if ${url} ~= /^https:\/\/interface3\.music\.163\.com\/x?eapi\/new\/yunbei\/task\/list\/all/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js") with tag="网易云 Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png"
 
-cron "5 9,13,17,21,23 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js") with tag="网易云签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png"
+cron "5 9,13,17,21,23 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js") with tag="网易云签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png", timeout=180
 ```
 
 ## Surge
@@ -40,7 +40,7 @@ hostname = %APPEND% interface3.music.163.com
 [Script]
 网易云 Cookie = type=http-request,pattern=^https:\/\/interface3\.music\.163\.com\/x?eapi\/new\/yunbei\/task\/list\/all,requires-body=false,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png
 
-网易云签到 = type=cron,cronexp=5 9\,13\,17\,21\,23 * * *,timeout=60,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png
+网易云签到 = type=cron,cronexp=5 9\,13\,17\,21\,23 * * *,timeout=180,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png
 ```
 
 ## Quantumult X
@@ -63,7 +63,7 @@ cron:
   script:
     - name: 网易云签到
       cron: '5 9,13,17,21,23 * * *'
-      timeout: 60
+      timeout: 180
 
 http:
   mitm:
@@ -85,6 +85,7 @@ script-providers:
 | 日期 | 变更 |
 |---|---|
 | 2026-12-09 | 初版，基于网易云音乐 App 9.6.41 抓包 |
+| 2026-12-09 | 听歌、红包雨、抽奖之间加随机间隔，签到超时放宽到 180 秒 |
 
 ## 已知限制
 

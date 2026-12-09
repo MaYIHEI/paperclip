@@ -13,14 +13,14 @@
  * hostname = interface3.music.163.com
  * [Script]
  * request if ${url} ~= /^https:\/\/interface3\.music\.163\.com\/x?eapi\/new\/yunbei\/task\/list\/all/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js") with tag="网易云 Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png"
- * cron "5 9,13,17,21,23 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js") with tag="网易云签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png"
+ * cron "5 9,13,17,21,23 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js") with tag="网易云签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png", timeout=180
  *
  * ===== Surge =====
  * [MITM]
  * hostname = %APPEND% interface3.music.163.com
  * [Script]
  * 网易云 Cookie = type=http-request,pattern=^https:\/\/interface3\.music\.163\.com\/x?eapi\/new\/yunbei\/task\/list\/all,requires-body=false,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png
- * 网易云签到 = type=cron,cronexp=5 9\,13\,17\,21\,23 * * *,timeout=60,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png
+ * 网易云签到 = type=cron,cronexp=5 9\,13\,17\,21\,23 * * *,timeout=180,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png
  *
  * ===== Quantumult X =====
  * [MITM]
@@ -35,7 +35,7 @@
  *   script:
  *     - name: 网易云签到
  *       cron: '5 9,13,17,21,23 * * *'
- *       timeout: 60
+ *       timeout: 180
  * http:
  *   mitm:
  *     - "interface3.music.163.com"
@@ -67,7 +67,7 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("netease_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-09.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-09.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_COOKIE = "netease_cookie";
@@ -194,6 +194,7 @@ async function doListen(cookie) {
     const { singleAmount } = r.data;
     let times = r.data.times || 0, gain = 0;
     while (times < LISTEN_TIMES) {
+        if (gain) await wait(3, 6); // 每首之间停几秒,不连发
         const c = await api(cookie, "/api/ad/power/yunbei/distribution/create", { yunbeiAmount: singleAmount });
         if (!c || c.code !== 200 || !c.data) {
             $.log(`[ERROR] 听歌任务第 ${times + 1} 首失败: ${JSON.stringify(c).slice(0, 300)}`);
@@ -242,6 +243,7 @@ async function doRedPacket(cookie, uid) {
             $.log(`[ERROR] 红包雨开局失败: ${JSON.stringify(p).slice(0, 300)}`);
             break;
         }
+        await wait(8, 10); // 和 App 里玩一局的时长差不多
         const g = await api(cookie, "/api/ad/right/direct/gain/form", { reqUid: p.data, userId: uid, source: 93, rightType: 6, bizParams: JSON.stringify({ rank: top.rank }) });
         played++;
         if (!g || g.code !== 200) {
@@ -266,6 +268,7 @@ async function doGames(cookie) {
         const c = await api(cookie, "/api/middle/play/lottery/day/chance/get", { playId: g.id });
         let left = c && c.code === 200 && c.data ? c.data.remainChance : 0;
         while (left-- > 0) {
+            if (got.length) await wait(2, 4);
             const r = await api(cookie, "/api/middle/play/do/lottery", { activityId: g.id, drawCount: 1, ext: JSON.stringify({ AD_COIN_CENTER_SOURCE: { sourceCode: g.source } }) });
             if (!r || r.code !== 200 || !r.data) {
                 $.log(`[ERROR] ${g.name}抽奖失败: ${JSON.stringify(r).slice(0, 300)}`);
@@ -343,6 +346,11 @@ function saveStatus(s, msg, balance, gain) {
     if (balance !== undefined && balance !== null) rec.asset = `云贝 ${balance}`;
     if (gain !== undefined) rec.gain = gain; // 今日累计云贝,同一天再次运行时接着加
     checkinReport(STATUS_KEY, rec, { name: "网易云", author: "MaYIHEI", run: "http://1.1.1.1/checkin/netease", open: "https://apps.apple.com/app/id590338362" });
+}
+
+// 随机停 min~max 秒
+function wait(min, max) {
+    return new Promise((resolve) => setTimeout(resolve, (min + Math.random() * (max - min)) * 1000));
 }
 
 // 北京时间 YYYY-MM-DD
