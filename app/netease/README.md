@@ -1,0 +1,91 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png" width="80" alt="网易云" />
+</p>
+
+# 网易云
+
+> 🧪 待验证
+
+网易云音乐 App 每日领云贝：云贝签到、VIP 签到、听歌任务、浏览/分享任务、红包雨、刮刮乐/翻卡/扭蛋免费抽奖、预约领云贝。看广告才给的次数不碰。
+
+## 文件
+
+- `netease.js` — 既是重写抓 Cookie 也是 cron 签到，根据 `$request` 是否存在区分
+
+## 使用步骤
+
+1. 按下方对应平台配置，开启重写脚本 + cron
+2. 打开网易云音乐 App → 进「云贝中心」
+3. 收到 `✅ 网易云 Cookie 获取成功` 通知即抓取成功
+4. cron 每天 9:05、13:05、17:05、21:05、23:05 各跑一次：红包雨分 5 个时段，每个时段的次数在对应那次领完；其余任务第一次就做完，后面几次自动跳过
+
+## Loon
+
+```ini
+[MITM]
+hostname = interface3.music.163.com
+
+[Script]
+request if ${url} ~= /^https:\/\/interface3\.music\.163\.com\/x?eapi\/new\/yunbei\/task\/list\/all/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js") with tag="网易云 Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png"
+
+cron "5 9,13,17,21,23 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js") with tag="网易云签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png"
+```
+
+## Surge
+
+```ini
+[MITM]
+hostname = %APPEND% interface3.music.163.com
+
+[Script]
+网易云 Cookie = type=http-request,pattern=^https:\/\/interface3\.music\.163\.com\/x?eapi\/new\/yunbei\/task\/list\/all,requires-body=false,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png
+
+网易云签到 = type=cron,cronexp=5 9\,13\,17\,21\,23 * * *,timeout=60,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png
+```
+
+## Quantumult X
+
+```ini
+[MITM]
+hostname = interface3.music.163.com
+
+[rewrite_local]
+^https:\/\/interface3\.music\.163\.com\/x?eapi\/new\/yunbei\/task\/list\/all url script-request-header https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js
+
+[task_local]
+5 9,13,17,21,23 * * * https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js, tag=网易云签到, img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/netease.png, enabled=true
+```
+
+## Stash
+
+```yaml
+cron:
+  script:
+    - name: 网易云签到
+      cron: '5 9,13,17,21,23 * * *'
+      timeout: 60
+
+http:
+  mitm:
+    - "interface3.music.163.com"
+  script:
+    - match: ^https:\/\/interface3\.music\.163\.com\/x?eapi\/new\/yunbei\/task\/list\/all
+      name: 网易云 Cookie
+      type: request
+      require-body: false
+
+script-providers:
+  网易云签到:
+    url: https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/netease/netease.js
+    interval: 86400
+```
+
+## 维护记录
+
+| 日期 | 变更 |
+|---|---|
+| 2026-12-09 | 初版，基于网易云音乐 App 9.6.41 抓包 |
+
+## 已知限制
+
+- 浏览会员中心、分享歌曲两个任务如果没自动完成，通知里会提示，需要在 App 里手动做一次
