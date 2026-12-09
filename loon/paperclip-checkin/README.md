@@ -67,6 +67,7 @@ https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/pape
 | 2026-12-07 | 加入华住会 |
 | 2026-12-08 | 加入影视飓风 |
 | 2026-12-09 | 加入网易云 |
+| 2026-12-09 | 加入高德地图 |
 
 ## 已知限制
 
