@@ -1518,6 +1518,7 @@
       "name": "高德地图",
       "keys": [
         "amap_cookie",
+        "amap_replay",
         "amap_clear",
         "amap_debug"
       ],
