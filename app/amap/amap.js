@@ -1,8 +1,9 @@
 /**
- * 高德地图 · 高德地图 App 打车福利中心每日签到领里程
+ * 高德地图 · 高德地图 App 打车福利中心签到领里程 + 会员成长值签到
  *
- * 抓取:打开高德地图 App → 打车 → 进「福利中心」,自动抓登录 Cookie
- * 签到:cron 打车福利中心每日签到
+ * 抓取①:打开高德地图 App → 打车 → 进「福利中心」,抓登录 Cookie 和里程余额
+ * 抓取②:打开高德地图 App →「我的」,抓成长值签到
+ * 签到:cron 打车每日签到、领成长值,通知带里程余额
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
@@ -13,6 +14,7 @@
  * hostname = m5.amap.com, m5-zb.amap.com
  * [Script]
  * response if ${url} ~= /^https:\/\/m5(-zb)?\.amap\.com\/ws\/yuece\/openapi\/activity\/current\/query/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/amap/amap.js") with tag="高德地图 Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/amap.png", requires_body=true
+ * request if ${url} ~= /^https:\/\/m5(-zb)?\.amap\.com\/ws\/(vip\/marketing-center\/member-card|user\/mileage\/signin\/calendar|member\/growth-value\/auto\/receive)/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/amap/amap.js") with tag="高德地图 Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/amap.png", requires_body=true
  * cron "10 9 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/amap/amap.js") with tag="高德地图签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/amap.png"
  *
  * ===== Surge =====
@@ -20,6 +22,7 @@
  * hostname = %APPEND% m5.amap.com, m5-zb.amap.com
  * [Script]
  * 高德地图 Cookie = type=http-response,pattern=^https:\/\/m5(-zb)?\.amap\.com\/ws\/yuece\/openapi\/activity\/current\/query,requires-body=true,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/amap/amap.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/amap.png
+ * 高德地图 Cookie 2 = type=http-request,pattern=^https:\/\/m5(-zb)?\.amap\.com\/ws\/(vip\/marketing-center\/member-card|user\/mileage\/signin\/calendar|member\/growth-value\/auto\/receive),requires-body=true,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/amap/amap.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/amap.png
  * 高德地图签到 = type=cron,cronexp=10 9 * * *,timeout=60,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/amap/amap.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/amap.png
  *
  * ===== Quantumult X =====
@@ -27,6 +30,7 @@
  * hostname = m5.amap.com, m5-zb.amap.com
  * [rewrite_local]
  * ^https:\/\/m5(-zb)?\.amap\.com\/ws\/yuece\/openapi\/activity\/current\/query url script-response-body https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/amap/amap.js
+ * ^https:\/\/m5(-zb)?\.amap\.com\/ws\/(vip\/marketing-center\/member-card|user\/mileage\/signin\/calendar|member\/growth-value\/auto\/receive) url script-request-body https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/amap/amap.js
  * [task_local]
  * 10 9 * * * https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/amap/amap.js, tag=高德地图签到, img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/amap.png, enabled=true
  *
@@ -44,6 +48,10 @@
  *     - match: ^https:\/\/m5(-zb)?\.amap\.com\/ws\/yuece\/openapi\/activity\/current\/query
  *       name: 高德地图 Cookie
  *       type: response
+ *       require-body: true
+ *     - match: ^https:\/\/m5(-zb)?\.amap\.com\/ws\/(vip\/marketing-center\/member-card|user\/mileage\/signin\/calendar|member\/growth-value\/auto\/receive)
+ *       name: 高德地图 Cookie
+ *       type: request
  *       require-body: true
  * script-providers:
  *   高德地图签到:
@@ -68,10 +76,11 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("amap_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-09.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-09.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_COOKIE = "amap_cookie"; // JSON:{ sessionid, adiu, userId }
+const KEY_REPLAY = "amap_replay"; // JSON:{ card, calendar, growth },每项是 App 发过的一条请求 { url, headers, body, t },签到时原样重发
 const CLEAR_KEY = "amap_clear";
 const DEBUG_KEY = "amap_debug";
 const STATUS_KEY = "amap_status";
@@ -114,6 +123,22 @@ function getCookie() {
     $.setdata(JSON.stringify(ck), KEY_COOKIE);
     $.setdata("", STATUS_KEY); // 新 Cookie 待签到验证,先撤掉旧的结果
     $.msg($.name, "✅ 高德地图 Cookie 获取成功", `sessionid: ${mask(sessionid)}`);
+}
+
+// 里程余额、成长值这几个接口的请求自己构造不出来,存下 App 发过的那条,签到时原样重发;每次进页面都会刷新
+const REPLAYS = { card: /\/vip\/marketing-center\/member-card/, calendar: /\/user\/mileage\/signin\/calendar/, growth: /\/member\/growth-value\/auto\/receive/ };
+const REPLAY_NAME = { card: "里程余额", calendar: "成长值签到", growth: "成长值签到" };
+function saveReplay() {
+    const name = Object.keys(REPLAYS).find((k) => REPLAYS[k].test($request.url));
+    $.log(`[INFO] 抓取钩子触发 ${name} ${$request.url.split("?")[0]}`);
+    if (!name) return;
+    const headers = {};
+    for (const k in $request.headers || {}) if (!/^(content-length|host|connection|accept-encoding)$/i.test(k)) headers[k] = $request.headers[k];
+    const all = parseJSON($.getdata(KEY_REPLAY)) || {};
+    const first = !Object.keys(all).some((k) => REPLAY_NAME[k] === REPLAY_NAME[name]);
+    all[name] = { url: $request.url, method: $request.method || "POST", headers, body: $request.body || "", t: Date.now() };
+    $.setdata(JSON.stringify(all), KEY_REPLAY);
+    if (first) $.msg($.name, `✅ 高德地图 Cookie 获取成功`, `ℹ️ 已抓到${REPLAY_NAME[name]}`);
 }
 
 // ─── 签到 ────────────────────────────────────────────────────────────────────
@@ -172,8 +197,62 @@ async function main() {
 
     const parts = [gain ? `+${gain} 里程` : "今日已签"];
     if (days) parts.push(`连签 ${days} 天`);
-    saveStatus("ok", parts.join(" · "));
-    $.msg($.name, gain ? "✅ 签到成功" : "✨ 今日已签到", lines.join("\n"));
+    const undone = [];
+    const rp = parseJSON($.getdata(KEY_REPLAY)) || {};
+
+    // 成长值:先查签到日历(连签天数),再领取成长值
+    if (rp.calendar || rp.growth) {
+        const cal = rp.calendar && (await replay("calendar", rp.calendar));
+        const got = rp.growth && (await replay("growth", rp.growth));
+        const cd = cal && String(cal.code) === "1" && cal.data;
+        const gv = got && String(got.code) === "1" && got.data ? got.data.growth_value || 0 : null;
+        if (cd || gv !== null) {
+            const bits = [];
+            if (cd) bits.push(cd.today_signed ? `已签 连签 ${cd.continuity_days} 天` : "今天还没签上");
+            if (gv !== null) bits.push(gv ? `领取 +${gv}` : "没有可领的");
+            lines.push(`${cd && !cd.today_signed ? "⚠️" : "✅"} 成长值签到:${bits.join(" · ")}`);
+            if (gv) parts.push(`成长值 +${gv}`);
+            if (cd && !cd.today_signed) undone.push("成长值签到");
+        } else {
+            lines.push("⚠️ 成长值签到:请求已过期,打开一次 App 进「我的」重新抓取");
+            undone.push("成长值签到(要重抓)");
+        }
+    } else {
+        lines.push("ℹ️ 成长值签到:未抓取,打开 App 进「我的」即可");
+    }
+
+    // 里程余额
+    let mileage;
+    if (rp.card) {
+        const card = await replay("card", rp.card);
+        const d = card && String(card.code) === "1" && card.data;
+        if (d) {
+            mileage = d.mileage;
+            lines.push(`${d.memberTitle || "会员"} · 里程 ${d.mileage}`);
+        } else {
+            lines.push("⚠️ 里程余额:请求已过期,进一次打车「福利中心」重新抓取");
+        }
+    }
+
+    if (undone.length) parts.push(`没完成:${undone.join("、")}`);
+    saveStatus("ok", parts.join(" · "), mileage);
+    $.msg($.name, undone.length ? "⚠️ 部分没完成" : gain ? "✅ 签到成功" : "✨ 今日已签到", lines.join("\n"));
+}
+
+// 原样重发存下的 App 请求
+function replay(name, r) {
+    return new Promise((resolve) => {
+        $[r.method === "GET" ? "get" : "post"]({ url: r.url, headers: r.headers, body: r.body }, (err, resp, res) => {
+            if (err) {
+                $.log(`[ERROR] 重放 ${name} ${err}`);
+                return resolve(null);
+            }
+            debug(`重放 ${name} → ${String(res).slice(0, 500)}`);
+            const j = parseJSON(res);
+            if (!j || String(j.code) !== "1") $.log(`[ERROR] 重放 ${name}: ${String(res).slice(0, 300)}`);
+            resolve(j);
+        });
+    });
 }
 
 // 登录失效时返回 code 14「Not login.」
@@ -219,9 +298,10 @@ function todayCN() {
     return `${d.slice(5, 7)}月${d.slice(8, 10)}日`;
 }
 // 记录本次结果,供「签到汇总」:ok 正常 / cookie 需重新抓取 / fail 其他失败 / none 未使用
-function saveStatus(s, msg) {
+function saveStatus(s, msg, mileage) {
     msg = String(msg).slice(0, 100);
     const rec = { s, msg };
+    if (mileage !== undefined && mileage !== null) rec.asset = `里程 ${mileage}`;
     // 同一天已有带奖励的成功记录时,再次运行得到的「今日已签」不覆盖它的奖励文字,只合并本次的资产等信息
     let keep = null;
     if (s === "ok" && /^今日已/.test(msg)) {
@@ -372,10 +452,14 @@ function md5Hex(str) {
 if (typeof $response !== "undefined") {
     getCookie();
     $.done({});
+} else if (typeof $request !== "undefined" && !CHECKIN_RUN) {
+    saveReplay();
+    $.done({});
 } else {
     (async () => {
         if (JSON.parse($.getdata(CLEAR_KEY) || "false")) {
             $.setdata("", KEY_COOKIE);
+            $.setdata("", KEY_REPLAY);
             $.setdata("false", CLEAR_KEY);
             $.msg($.name, "", "✅ Cookie 已清除,请重新抓取");
             return;
