@@ -34,7 +34,7 @@
 
 const $ = new Env("Paperclip 签到汇总");
 
-const SCRIPT_VERSION = "2026-12-09.r3"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-09.r4"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // 本仓库脚本 [显示名, 状态 key]:登记索引里还没有它们时兜底;没装或从未运行的脚本没有记录,自动跳过
@@ -194,6 +194,7 @@ function reportPage(clear) {
         // 脚本存了签到明细(<id>_detail,签到时要弹的通知原文)就显示全文,没有就显示状态记录里的一句话结果
         let detail = null;
         try { detail = JSON.parse($.getdata(x.key.replace(/_status$/, "_detail")) || "null"); } catch (e) {}
+        if (detail && detail.prev && detail.r > r.t) detail = detail.prev; // 状态保留的是上次运行的奖励(这次只是「今日已签」),明细也用上次的
         const full = detail && detail.text ? `<div class="full">${esc(detail.text)}</div>${Math.abs(detail.t - r.t) > 10 * 60 * 1000 ? `<p class="when">以上是 ${fmt(detail.t)} 那次运行的内容</p>` : ""}` : "";
         const facts = [["时间", fmt(r.t)], ["结果", full ? "" : r.msg], ["资产", r.asset], ["Cookie 到期", r.exp ? fmt(r.exp) : ""]].filter(([, v]) => v);
         const acts = [];
