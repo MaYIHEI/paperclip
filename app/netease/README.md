@@ -89,3 +89,7 @@ script-providers:
 ## 已知限制
 
 - 浏览会员中心、分享歌曲两个任务如果没自动完成，通知里会提示，需要在 App 里手动做一次
+
+## 致谢
+
+- 请求加密算法，以及云贝签到、VIP 签到、听歌任务、抽奖等接口参考 [NeteaseCloudMusicApiEnhanced/api-enhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)（MIT）
