@@ -34,7 +34,7 @@
 
 const $ = new Env("Paperclip 签到汇总");
 
-const SCRIPT_VERSION = "2026-12-09.r2"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-09.r3"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // 本仓库脚本 [显示名, 状态 key]:登记索引里还没有它们时兜底;没装或从未运行的脚本没有记录,自动跳过
@@ -125,7 +125,8 @@ const REPORT_URL = "http://1.1.1.1/checkin/report";
 let registry = {};
 try { registry = JSON.parse($.getdata("checkin_registry") || "{}") || {}; } catch (e) {}
 const own = new Map(SCRIPTS.map(([name, key]) => [key, name]));
-const keys = [...new Set([...own.keys(), ...Object.keys(registry)])];
+// 本仓库撤掉的脚本(作者是自己但不在 SCRIPTS 里)不再显示,别人登记的照常显示
+const keys = [...new Set([...own.keys(), ...Object.keys(registry).filter((k) => own.has(k) || (registry[k] || {}).author !== "MaYIHEI")])];
 
 // 数据地址:请求 http://1.1.1.1/checkin/all 时返回索引和全部签到状态,只读,不受开关影响,不发通知
 if (typeof $request !== "undefined" && /\/checkin\/report(\?|$)/.test($request.url)) {
