@@ -5,7 +5,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-06-20
+ * @Updated: 2026-12-11
  */
 
 const $ = new Env("扫描全能王 [Cookie]");
@@ -60,6 +60,7 @@ const CK_KEY = 'camscanner_data';
 
         const complete = data.token && data.cs_ept_d && data.client_id;
         $.setdata('', 'camscanner_status'); // 新 Cookie 待签到验证,先撤掉旧的体检结果
+        if (prev.token !== data.token) $.setdata(String(Date.now()), 'camscanner_ck'); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
         $.msg('扫描全能王', '✅ 扫描全能王 Cookie 获取成功',
             complete ? `token=${maskToken(data.token)}` : `token=${maskToken(data.token)} — cs_ept_d/client_id 稍后自动补全`);
     } catch (e) {
