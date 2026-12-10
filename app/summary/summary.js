@@ -3,10 +3,11 @@
  *
  * 汇总:读取登记在 checkin_registry 里的各签到脚本最近一次结果;cron 每天 11:30,也可随时手动运行
  * 战报页:点汇总通知打开 http://1.1.1.1/checkin/report,列出今天的成功和奖励、失败、需重抓;需重抓的可在页面上一键清除 Cookie
+ * Surge 面板:签到合集模块里的「签到汇总」面板显示成功/需重抓/失败个数,点一下刷新
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-06
+ * @Updated: 2026-12-10
  *
  * ===== Loon =====
  * [Script]
@@ -34,7 +35,7 @@
 
 const $ = new Env("Paperclip 签到汇总");
 
-const SCRIPT_VERSION = "2026-12-10.r6"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-10.r7"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // 本仓库脚本 [显示名, 状态 key]:登记索引里还没有它们时兜底;没装或从未运行的脚本没有记录,自动跳过
@@ -135,6 +136,8 @@ try { registry = JSON.parse($.getdata("checkin_registry") || "{}") || {}; } catc
 const own = new Map(SCRIPTS.map(([name, key]) => [key, name]));
 // 本仓库撤掉的脚本(作者是自己但不在 SCRIPTS 里)不再显示,别人登记的照常显示
 const keys = [...new Set([...own.keys(), ...Object.keys(registry).filter((k) => own.has(k) || (registry[k] || {}).author !== "MaYIHEI")])];
+// 插件参数:Loon 传对象;Surge 传字符串「k=v&k=v」,签到开关的值是脚本名,填 # 是关
+const ARG = typeof $argument === "string" ? surgeArg($argument) : typeof $argument === "object" && $argument ? $argument : null;
 
 // 数据地址:请求 http://1.1.1.1/checkin/all 时返回索引和全部签到状态,只读,不受开关影响,不发通知
 if (typeof $request !== "undefined" && /\/checkin\/report(\?|$)/.test($request.url)) {
@@ -147,14 +150,38 @@ if (typeof $request !== "undefined" && /\/checkin\/report(\?|$)/.test($request.u
         try { const r = JSON.parse($.getdata(key) || "null"); if (r) status[key] = r; } catch (e) {}
     }
     $.done({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: JSON.stringify({ v: 1, t: Date.now(), registry, status }) } });
+} else if (typeof $input !== "undefined" && $input && $input.purpose === "panel") {
+    panel();
+} else if (ARG && ARG.merge === false) {
+    $.log("[INFO] 统一通知已关闭,不发汇总"); // Surge 模块没法按开关停掉这条 cron,在这里跳过
+    $.done();
 } else {
     summarize();
     pushUpdates().finally(() => $.done());
 }
 
+// Surge 面板:一行计数,有需重抓或失败时标黄
+function panel() {
+    const { ok, cookie, fail } = collect();
+    const counts = [`✅ ${ok.length}`, cookie.length && `⚠️ ${cookie.length}`, fail.length && `❌ ${fail.length}`].filter(Boolean);
+    $.done({ title: "签到汇总", content: ok.length + cookie.length + fail.length ? counts.join(" · ") : "暂无记录", icon: "checkmark.seal", "icon-color": cookie.length || fail.length ? "#FF9500" : "#34C759" });
+}
+
+function surgeArg(str) {
+    if (!str) return null;
+    const o = {};
+    for (const kv of str.split("&")) {
+        const i = kv.indexOf("=");
+        if (i <= 0) continue;
+        const k = kv.slice(0, i).trim(), v = kv.slice(i + 1).trim();
+        o[k] = v === "true" ? true : v === "false" || (own.has(`${k}_status`) && v.startsWith("#")) ? false : own.has(`${k}_status`) ? true : v;
+    }
+    return o;
+}
+
 // 汇总当前各脚本最近一次结果;签到合集插件会传入本仓库各脚本开关,只算打开的,别的作者登记的脚本不受开关影响
 function collect() {
-    const enabled = typeof $argument === "object" && $argument ? $argument : null;
+    const enabled = ARG;
     const today = day(Date.now());
     const res = { ok: [], cookie: [], fail: [], unused: 0, unusedNames: [] };
     for (const key of keys) {
@@ -235,7 +262,7 @@ function reportPage(clear) {
 // ===== 推送给 Scripting 桌面小组件和实时活动(签到合集插件里填了推送密钥才做) =====
 // 失败只记日志,不重试,下次运行再发;幂等 key = 日期 + 动作 + 内容摘要,同一份内容重发不会重复扣每日额度
 async function pushUpdates() {
-    const arg = typeof $argument === "object" && $argument ? $argument : {};
+    const arg = ARG || {};
     const auth = String(arg.push_key || "").trim();
     if (!auth || typeof $httpClient === "undefined") return;
     const date = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10); // 北京日期
