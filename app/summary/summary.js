@@ -34,7 +34,7 @@
 
 const $ = new Env("Paperclip 签到汇总");
 
-const SCRIPT_VERSION = "2026-12-10.r5"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-10.r6"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // 本仓库脚本 [显示名, 状态 key]:登记索引里还没有它们时兜底;没装或从未运行的脚本没有记录,自动跳过
@@ -96,7 +96,7 @@ const COOKIE_KEYS = {
     qqmusic_status: ["qqmusic_data", "qqmusic_run_state"],
     wanda_status: ["wanda_data"],
     tingtingfm_status: ["tingtingfm_data"],
-    wps_status: ["wps_sid"],
+    wps_status: ["wps_sid", "wps_accounts"],
     camscanner_status: ["camscanner_data"],
     dreame_status: ["dreame_data"],
     linghu_status: ["linghu_data"],
