@@ -7,7 +7,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-10
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [Script]
@@ -35,7 +35,7 @@
 
 const $ = new Env("Paperclip 签到汇总");
 
-const SCRIPT_VERSION = "2026-12-10.r7"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r8"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // 本仓库脚本 [显示名, 状态 key]:登记索引里还没有它们时兜底;没装或从未运行的脚本没有记录,自动跳过
@@ -129,6 +129,7 @@ const COOKIE_KEYS = {
     youzan_status: ["youzan_data"],
 };
 const REPORT_URL = "http://1.1.1.1/checkin/report";
+const STATE_KEY = "checkin_summary"; // 汇总脚本自己记的本月累计和 Cookie 失效时间,见 track()
 
 // 签到状态协议 v1:各脚本把自己登记在 checkin_registry({状态 key: {name, author}}),这里按索引发现脚本
 let registry = {};
@@ -197,6 +198,7 @@ function collect() {
         else if (r.s === "cookie") res.cookie.push({ key, label, r, reg, text: r.msg || "", clearable: !!COOKIE_KEYS[key] });
         else res.fail.push({ key, label, r, reg, text: r.msg || "" });
     }
+    res.state = track([...res.ok, ...res.cookie, ...res.fail]);
     return res;
 }
 
@@ -233,11 +235,12 @@ function reportPage(clear) {
         try { detail = JSON.parse($.getdata(x.key.replace(/_status$/, "_detail")) || "null"); } catch (e) {}
         if (detail && detail.prev && detail.r > r.t) detail = detail.prev; // 状态保留的是上次运行的奖励(这次只是「今日已签」),明细也用上次的
         const full = detail && detail.text ? `<div class="full">${esc(detail.text)}</div>${Math.abs(detail.t - r.t) > 10 * 60 * 1000 ? `<p class="when">以上是 ${fmt(detail.t)} 那次运行的内容</p>` : ""}` : "";
-        const facts = [["时间", fmt(r.t)], ["结果", full ? "" : r.msg], ["资产", r.asset], ["Cookie 到期", r.exp ? fmt(r.exp) : ""]].filter(([, v]) => v);
+        const ck = cookieTime(x.key), age = r.s === "fail" ? "" : cookieAge(x, ck, res.state);
+        const facts = [["时间", fmt(r.t)], ["结果", full ? "" : r.msg], ["资产", r.asset], ["Cookie 抓取", ck ? fmt(ck) : ""], ["Cookie 到期", r.exp ? fmt(r.exp) : ""]].filter(([, v]) => v);
         const acts = [];
         if (r.s !== "ok" && httpLink(reg.run) && /^http:\/\/1\.1\.1\.1\//.test(reg.run)) acts.push(`<button data-run="${esc(reg.run)}">立即签到</button>`);
         if (r.s !== "ok" && httpLink(reg.open)) acts.push(`<a href="${esc(reg.open)}">打开 App</a>`);
-        return `<li><details><summary><span class="n">${esc(x.label)}</span><span class="t">${esc(short)}</span></summary><dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>${full}${acts.length ? `<div class="acts">${acts.join("")}</div>` : ""}</details></li>`;
+        return `<li><details><summary><span class="n">${esc(x.label)}${age ? `<small>${esc(age)}</small>` : ""}</span><span class="t">${esc(short)}</span></summary><dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>${full}${acts.length ? `<div class="acts">${acts.join("")}</div>` : ""}</details></li>`;
     };
     const sec = (title, items) => (items.length ? `<h2>${title}</h2><ul>${items.join("")}</ul>` : "");
     const parts = [];
@@ -250,9 +253,11 @@ function reportPage(clear) {
     }
     parts.push(sec("❌ 失败", res.fail.map((x) => row(x, x.text))));
     parts.push(sec("✅ 成功", res.ok.map((x) => row(x, x.text))));
+    const month = monthGains([...res.ok, ...res.cookie, ...res.fail], res.state);
+    if (month.length) parts.push(`<h2>📈 本月累计${res.state.from ? `(${res.state.from} 起)` : ""}</h2><ul>${month.map(([n, t]) => `<li><div class="row"><span class="n">${esc(n)}</span><span class="t">${esc(t)}</span></div></li>`).join("")}</ul><p class="note">从每天的签到结果里取「+N 单位」这类奖励相加,一天跑多次按当天最多的算;认不出数字的脚本不列。</p>`);
     if (res.unused) parts.push(`<details class="unused"><summary>未使用 ${res.unused} 个</summary><p>${esc(res.unusedNames.join("、"))}</p><p class="note">没抓过 Cookie 或没配账号的脚本。</p></details>`);
     if (!res.ok.length && !res.cookie.length && !res.fail.length) parts.push(`<p>签到脚本运行一次后会自动登记。</p>`);
-    const css = `body{font:16px/1.45 -apple-system,sans-serif;margin:0;padding:20px 16px 48px;color:#1c1c1e;background:#f2f2f7}h1{font-size:28px;margin:0}h2{font-size:14px;color:#8e8e93;font-weight:600;margin:26px 6px 8px}.sub,.note{color:#8e8e93;margin:4px 2px 0;font-size:14px}ul{list-style:none;margin:0;padding:0;background:#fff;border-radius:12px;overflow:hidden}li{border-bottom:.5px solid #e5e5ea}li:last-child{border:0}summary{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}li summary::after{content:"›";color:#c7c7cc;font-size:20px;line-height:1;transition:transform .2s}li details[open] summary::after{transform:rotate(90deg)}.n{flex:none;white-space:nowrap;font-weight:500}.t{flex:1;min-width:0;text-align:right;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}details[open] .t{visibility:hidden}dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;padding:0 16px 12px;font-size:14px}dt{color:#8e8e93}dd{margin:0;word-break:break-all}.full{white-space:pre-wrap;word-break:break-all;font-size:14px;margin:0 16px 12px;padding:10px 12px;border-radius:10px;background:#f2f2f7}.when{color:#8e8e93;font-size:12px;margin:-6px 16px 12px}.acts{display:flex;gap:10px;padding:0 16px 14px}.acts a,.acts button{flex:1;font:inherit;font-size:15px;padding:9px;border-radius:10px;border:0;background:#e5e5ea;color:#007aff;text-align:center;text-decoration:none}.btn{display:block;text-align:center;margin:14px 0 4px;padding:14px;border-radius:12px;background:#ff3b30;color:#fff;text-decoration:none;font-weight:600}.done{background:#e8f8ec;color:#1b7a34;padding:12px 16px;border-radius:12px;margin-bottom:16px}.unused{margin-top:26px;color:#8e8e93}.unused summary{padding:0 6px;font-size:14px;font-weight:600}.unused p{margin:8px 6px 0;font-size:14px}@media(prefers-color-scheme:dark){body{color:#f2f2f7;background:#000}ul{background:#1c1c1e}li{border-color:#38383a}.acts a,.acts button{background:#2c2c2e;color:#0a84ff}.done{background:#0f3d1c;color:#7ee29a}.full{background:#2c2c2e}}`;
+    const css = `body{font:16px/1.45 -apple-system,sans-serif;margin:0;padding:20px 16px 48px;color:#1c1c1e;background:#f2f2f7}h1{font-size:28px;margin:0}h2{font-size:14px;color:#8e8e93;font-weight:600;margin:26px 6px 8px}.sub,.note{color:#8e8e93;margin:4px 2px 0;font-size:14px}ul{list-style:none;margin:0;padding:0;background:#fff;border-radius:12px;overflow:hidden}li{border-bottom:.5px solid #e5e5ea}li:last-child{border:0}summary{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}li summary::after{content:"›";color:#c7c7cc;font-size:20px;line-height:1;transition:transform .2s}li details[open] summary::after{transform:rotate(90deg)}.n{flex:none;white-space:nowrap;font-weight:500}.n small{display:block;font-size:12px;font-weight:400;color:#8e8e93}.row{display:flex;gap:12px;padding:12px 16px}.t{flex:1;min-width:0;text-align:right;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}details[open] .t{visibility:hidden}dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;padding:0 16px 12px;font-size:14px}dt{color:#8e8e93}dd{margin:0;word-break:break-all}.full{white-space:pre-wrap;word-break:break-all;font-size:14px;margin:0 16px 12px;padding:10px 12px;border-radius:10px;background:#f2f2f7}.when{color:#8e8e93;font-size:12px;margin:-6px 16px 12px}.acts{display:flex;gap:10px;padding:0 16px 14px}.acts a,.acts button{flex:1;font:inherit;font-size:15px;padding:9px;border-radius:10px;border:0;background:#e5e5ea;color:#007aff;text-align:center;text-decoration:none}.btn{display:block;text-align:center;margin:14px 0 4px;padding:14px;border-radius:12px;background:#ff3b30;color:#fff;text-decoration:none;font-weight:600}.done{background:#e8f8ec;color:#1b7a34;padding:12px 16px;border-radius:12px;margin-bottom:16px}.unused{margin-top:26px;color:#8e8e93}.unused summary{padding:0 6px;font-size:14px;font-weight:600}.unused p{margin:8px 6px 0;font-size:14px}@media(prefers-color-scheme:dark){body{color:#f2f2f7;background:#000}ul{background:#1c1c1e}li{border-color:#38383a}.acts a,.acts button{background:#2c2c2e;color:#0a84ff}.done{background:#0f3d1c;color:#7ee29a}.full{background:#2c2c2e}}`;
     const js = `document.querySelectorAll("button[data-run]").forEach(b=>b.onclick=()=>{b.disabled=true;b.textContent="签到中…";fetch(b.dataset.run,{cache:"no-store"}).then(()=>location.replace(location.pathname)).catch(()=>{b.textContent="失败,稍后再试";b.disabled=false})})`;
     const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>签到战报</title><style>${css}</style></head><body>${parts.join("")}<script>${js}</script></body></html>`;
     $.log(`[report] 页面 ${unescape(encodeURIComponent(html)).length} 字节`);
@@ -360,6 +365,71 @@ function hash(str) {
     return h.toString(16);
 }
 
+// 本月累计 + Cookie 失效时间,存在 checkin_summary,每次汇总、打开战报、刷新面板时更新:
+// month 北京时间年月,跨月清零;from 开始统计的日期(只有第一个月有);
+// sum {状态 key: {单位: 数}} 本月已过去的那些天的合计;cur {状态 key: {d: 日期, g: {单位: 数}}} 最近一天的奖励,同一天取各单位的最大值
+// (一天跑多次时状态多是当天累计,取最大不重复算);dead {状态 key: 第一次看到需重抓的时间},算 Cookie 用了几天才失效
+function track(list) {
+    const now = Date.now(), month = ym(now);
+    let st = null;
+    try { st = JSON.parse($.getdata(STATE_KEY) || "null"); } catch (e) {}
+    if (!st) st = { month, from: day(now), sum: {}, cur: {}, dead: {} };
+    else if (st.month !== month) st = { month, sum: {}, cur: {}, dead: st.dead || {} };
+    for (const { key, r } of list) {
+        if (r.s === "ok" && ym(r.t) === month) {
+            const d = day(r.t), c = st.cur[key], g = gains(r.msg);
+            if (c && c.d !== d) { st.sum[key] = addGains(st.sum[key] || {}, c.g); st.cur[key] = { d, g }; }
+            else if (c) for (const u in g) c.g[u] = Math.max(c.g[u] || 0, g[u]);
+            else st.cur[key] = { d, g };
+        }
+        const ck = cookieTime(key);
+        if (r.s === "cookie" && ck && r.t >= ck) { if (!(st.dead[key] >= ck)) st.dead[key] = r.t; }
+        else if (r.s === "ok") delete st.dead[key];
+    }
+    $.setdata(JSON.stringify(st), STATE_KEY);
+    return st;
+}
+
+// 从摘要里取「+5 积分」「金币 +30」这类奖励,按单位合计;认不出的不算
+function gains(msg) {
+    const g = {}, put = (u, n) => { g[u] = (g[u] || 0) + Number(n); return " "; };
+    const unit = "([A-Za-z\\u4e00-\\u9fa5]{1,6})", num = "(\\d+(?:\\.\\d+)?)";
+    String(msg || "")
+        .replace(new RegExp(`\\+\\s*${num}\\s*${unit}`, "g"), (_, n, u) => put(u, n))
+        .replace(new RegExp(`${unit}\\s*\\+\\s*${num}(?![\\d.])`, "g"), (_, u, n) => put(u, n));
+    return g;
+}
+
+function addGains(a, b) {
+    for (const u in b) a[u] = (a[u] || 0) + b[u];
+    return a;
+}
+
+// 战报「本月累计」:[[显示名, "+312 云贝 · +5 积分"]],没有可统计奖励的脚本不列
+function monthGains(list, st) {
+    const out = [];
+    for (const x of list) {
+        const c = st.cur[x.key], g = addGains(addGains({}, st.sum[x.key] || {}), c ? c.g : {});
+        const text = Object.keys(g).filter((u) => g[u] > 0).map((u) => `+${Math.round(g[u] * 100) / 100} ${u}`).join(" · ");
+        if (text) out.push([x.label.replace(/\(\d\d-\d\d\)$/, ""), text]);
+    }
+    return out;
+}
+
+// 签到状态协议的可选 key <id>_ck:抓取脚本存下 Cookie 的时间(Cookie 变了才更新)
+function cookieTime(key) {
+    return Number($.getdata(key.replace(/_status$/, "_ck"))) || 0;
+}
+
+// 「Cookie 已用 N 天」/「Cookie 用了 N 天失效」,按北京日期算;没有 <id>_ck 不显示
+function cookieAge(x, ck, st) {
+    if (!ck) return "";
+    const dead = x.r.s === "cookie" && st.dead[x.key] >= ck ? st.dead[x.key] : 0;
+    const n = Math.floor((dead || Date.now()) / 864e5 + 8 / 24) - Math.floor(ck / 864e5 + 8 / 24);
+    if (dead) return n ? `Cookie 用了 ${n} 天失效` : "Cookie 当天失效";
+    return n ? `Cookie 已用 ${n} 天` : "Cookie 今天刚抓";
+}
+
 // 成功记录里去掉「签到成功」前缀,只留奖励;没有奖励时写「今日已签」/「签到成功」
 function reward(msg) {
     const m = String(msg || "").trim();
@@ -375,6 +445,11 @@ function assetText(r) {
 // 北京时间 MM-DD
 function day(t) {
     return new Date(t + 8 * 3600 * 1000).toISOString().slice(5, 10);
+}
+
+// 北京时间 YYYY-MM
+function ym(t) {
+    return new Date(t + 8 * 3600 * 1000).toISOString().slice(0, 7);
 }
 
 function Env(s) {
