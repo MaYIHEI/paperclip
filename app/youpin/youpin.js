@@ -6,7 +6,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-10
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [MITM]
@@ -74,7 +74,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
 const CHECKIN_RUN = typeof $request !== 'undefined' && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: $.getdata('youpin_status') || '{}' } }); }
 
-const SCRIPT_VERSION = "2026-12-10.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY  = 'youpin_data';
@@ -128,7 +128,10 @@ function getCookie() {
     const ua = $request.headers['user-agent'] || $request.headers['User-Agent'] || '';
 
     const ck = { serviceToken, youpinSession, distinctId, userAgent: ua };
+    let ckChanged = true;
+    try { ckChanged = JSON.parse($.getdata(CK_KEY) || '{}').serviceToken !== serviceToken; } catch (e) {}
     $.setdata(JSON.stringify(ck), CK_KEY);
+    if (ckChanged) $.setdata(String(Date.now()), 'youpin_ck'); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
     $.setdata('', 'youpin_status'); // 新 Cookie 待签到验证,先撤掉旧的体检结果
 
     $.msg(
