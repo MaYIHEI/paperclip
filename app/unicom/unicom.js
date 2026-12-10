@@ -14,6 +14,7 @@
  * [Script]
  * request if ${url} ~= /^https:\/\/(m\.client|loginxhm|loginxx)\.10010\.com\/mobileService\/(onLine|radomLogin)\.htm/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/unicom/unicom.js") with tag="中国联通 Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/unicom.png", requires_body=true
  * response if ${url} ~= /^https:\/\/(m\.client|loginxhm|loginxx)\.10010\.com\/mobileService\/(onLine|radomLogin)\.htm/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/unicom/unicom.js") with tag="中国联通 Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/unicom.png", requires_body=true
+ * request if ${url} ~= /^https:\/\/m\.client\.10010\.com\/mobileserviceimportant\/home\/queryUserInfoSeven/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/unicom/unicom.js") with tag="中国联通 Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/unicom.png"
  *
  * ===== Surge =====
  * [MITM]
@@ -21,6 +22,7 @@
  * [Script]
  * 中国联通 Cookie = type=http-request,pattern=^https:\/\/(m\.client|loginxhm|loginxx)\.10010\.com\/mobileService\/(onLine|radomLogin)\.htm,requires-body=true,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/unicom/unicom.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/unicom.png
  * 中国联通 Cookie 2 = type=http-response,pattern=^https:\/\/(m\.client|loginxhm|loginxx)\.10010\.com\/mobileService\/(onLine|radomLogin)\.htm,requires-body=true,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/unicom/unicom.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/unicom.png
+ * 中国联通 Cookie 3 = type=http-request,pattern=^https:\/\/m\.client\.10010\.com\/mobileserviceimportant\/home\/queryUserInfoSeven,requires-body=false,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/unicom/unicom.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/unicom.png
  *
  * ===== Quantumult X =====
  * [MITM]
@@ -28,6 +30,7 @@
  * [rewrite_local]
  * ^https:\/\/(m\.client|loginxhm|loginxx)\.10010\.com\/mobileService\/(onLine|radomLogin)\.htm url script-request-body https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/unicom/unicom.js
  * ^https:\/\/(m\.client|loginxhm|loginxx)\.10010\.com\/mobileService\/(onLine|radomLogin)\.htm url script-response-body https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/unicom/unicom.js
+ * ^https:\/\/m\.client\.10010\.com\/mobileserviceimportant\/home\/queryUserInfoSeven url script-request-header https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/unicom/unicom.js
  *
  * ===== Stash =====
  * http:
@@ -44,6 +47,10 @@
  *       name: 中国联通 Cookie
  *       type: response
  *       require-body: true
+ *     - match: ^https:\/\/m\.client\.10010\.com\/mobileserviceimportant\/home\/queryUserInfoSeven
+ *       name: 中国联通 Cookie
+ *       type: request
+ *       require-body: false
  * script-providers:
  *   中国联通 Cookie:
  *     url: https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/unicom/unicom.js
@@ -52,29 +59,24 @@
 
 const $ = new Env("中国联通");
 
-const SCRIPT_VERSION = "2026-12-10.r2"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-10.r3"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_LOGIN = "unicom_login"; // [{ appId, token, cookie }],Scripting 移动组件从 BoxJS 导入
 const KEY_REQ = "unicom_login_req"; // 请求阶段暂存的 appId / token_online,响应阶段配对用
+const KEY_NOTIFY = "unicom_login_notify"; // { 手机号: 上次通知时间 },首页抓取 10 分钟内不重复通知
+const RE_HOME = /\/mobileserviceimportant\/home\/queryUserInfoSeven/;
 
-if (typeof $response !== "undefined") {
-    try {
-        onResponse();
-    } catch (e) {
-        $.log("[ERROR] 抓取失败: " + e);
-    }
-} else if (typeof $request !== "undefined") {
-    try {
-        onRequest();
-    } catch (e) {
-        $.log("[ERROR] 读取请求失败: " + e);
-    }
+try {
+    if (typeof $response !== "undefined") onLogin();
+    else if (typeof $request !== "undefined") RE_HOME.test($request.url) ? onHome() : onLoginRequest();
+} catch (e) {
+    $.log("[ERROR] 抓取失败: " + e);
 }
 $.done({});
 
-// 请求:记下表单里的 appId / token_online(响应里不一定带 appId)
-function onRequest() {
+// 登录请求:记下表单里的 appId / token_online(响应里不一定带 appId)
+function onLoginRequest() {
     const body = $request.body || "";
     const appId = field(body, "appId");
     const token = field(body, "token_online");
@@ -82,8 +84,8 @@ function onRequest() {
     $.setdata(JSON.stringify({ appId, token }), KEY_REQ);
 }
 
-// 响应:登录成功时取手机号、token_online、Set-Cookie,存进 unicom_login
-function onResponse() {
+// 登录响应:token_online 取响应体,appId 取同一次请求的;Cookie = 已存 + 请求带的 + 响应下发的
+function onLogin() {
     let body;
     try {
         body = JSON.parse($response.body || "");
@@ -92,52 +94,105 @@ function onResponse() {
     }
     const data = body.data && typeof body.data === "object" ? body.data : {};
     const code = body.code === undefined ? "" : String(body.code);
-    if (code && code !== "0" && code !== "0000") {
-        return skip(`登录未成功 code=${code}`);
-    }
+    if (code && code !== "0" && code !== "0000") return skip(`登录未成功 code=${code}`);
 
     const setCookie = header($response.headers, "set-cookie");
-    // App 已登录时请求里就带着有效的 ecs_token,服务器不再下发,要从请求 Cookie 里拿
-    const reqCookie = header($request && $request.headers, "cookie").replace(/^\s*cookie:\s*/gim, "").replace(/\n/g, "; ");
+    const reqCookie = requestCookie();
     let req = {};
     try {
         req = JSON.parse($.getdata(KEY_REQ) || "{}") || {};
     } catch (e) {}
 
-    const phone = [body.desmobile, data.desmobile, cookieValue(setCookie, "c_mobile"), cookieValue(reqCookie, "c_mobile")].map(str).find((p) => /^1\d{10}$/.test(p));
+    // desmobile 可能是密文,只认明文手机号
+    const phone = [body.desmobile, data.desmobile, cookieValue(setCookie, "c_mobile"), cookieValue(reqCookie, "c_mobile")].map(str).find(isPhone);
     const token = str(body.token_online) || str(data.token_online) || str(req.token);
     const appId = str(body.appId) || str(data.appId) || str(req.appId);
     if (!phone || !token || !appId) {
         return skip(`缺字段:${[!phone && "手机号", !token && "token", !appId && "appId"].filter(Boolean).join("、")}`);
     }
 
+    const r = save(phone, [[reqCookie], [setCookie, true]], { appId, token });
+    if (r.error) return skip(r.error);
+    $.setdata("", KEY_REQ);
+    notify(phone, r);
+}
+
+// 首页查询:只更新 Cookie,不动 token;该号还没有 token 时先存 Cookie,等登录抓取补上
+function onHome() {
+    const reqCookie = requestCookie();
+    const m = $request.url.match(/[?&]desmobiel=(\d{11})(?:&|$)/);
+    const phone = [m && m[1], cookieValue(reqCookie, "c_mobile")].map(str).find(isPhone);
+    if (!phone) return $.log("[WARN] 首页请求里没有手机号,跳过");
+
+    const r = save(phone, [[reqCookie]], null);
+    if (r.error) return $.log(`[WARN] ${r.error},跳过`);
+    // 组件刷新也会请求首页:同号 10 分钟内只通知一次,已有完整凭证且 Cookie 没变就不通知
+    if (Date.now() - lastNotify(phone) < 10 * 60 * 1000) return $.log(`[INFO] ${mask(phone)} 10 分钟内已通知过`);
+    if (!r.item.token) {
+        $.msg("中国联通", "✅ 中国联通 Cookie 获取成功", `ℹ️ 号码:${mask(phone)}\n⚠️ 已取 Cookie,划掉 APP 重开以获取自动续期凭证`);
+        return lastNotify(phone, Date.now());
+    }
+    if (r.changed) notify(phone, r);
+}
+
+// 合并 Cookie 并存进 unicom_login;cred 为空时保留该号已有的 appId / token
+function save(phone, sources, cred) {
     let list = [];
     try {
         list = JSON.parse($.getdata(KEY_LOGIN) || "[]");
         if (!Array.isArray(list)) list = [];
     } catch (e) {}
     const idx = list.findIndex((it) => it && cookieValue(it.cookie, "c_mobile") === phone);
+    const old = idx >= 0 ? list[idx] : { appId: "", token: "", cookie: "" };
 
-    // 依次合并:该号已存的 → 请求带的 → 响应下发的;换号时请求 Cookie 可能是旧号的,手机号对不上就不用
-    const reqMobile = cookieValue(reqCookie, "c_mobile");
-    const base = [idx >= 0 ? list[idx].cookie : "", !reqMobile || reqMobile === phone ? reqCookie : ""].filter(Boolean).join("; ");
-    let cookie = mergeCookies(base, setCookie);
-    if (!/(^|; )ecs_token=/.test(cookie)) return skip("没拿到 ecs_token");
+    // 换号时请求 Cookie 可能是旧号的,c_mobile 对不上就不用
+    let cookie = old.cookie || "";
+    for (const [src, isSet] of sources) {
+        const mobile = cookieValue(src, "c_mobile");
+        if (src && (!mobile || mobile === phone)) cookie = mergeCookies(cookie, src, isSet);
+    }
     if (cookieValue(cookie, "c_mobile") !== phone) cookie = mergeCookies(cookie, `c_mobile=${phone}`);
+    const lack = ["ecs_token", "ecs_acc"].filter((k) => !cookieValue(cookie, k));
+    if (lack.length) return { error: `Cookie 里没有 ${lack.join("、")}` };
 
-    const item = { appId, token, cookie };
-    if (idx >= 0) list[idx] = item;
-    else list.push(item);
-    $.setdata(JSON.stringify(list), KEY_LOGIN);
-    $.setdata("", KEY_REQ);
+    const item = { appId: cred ? cred.appId : old.appId || "", token: cred ? cred.token : old.token || "", cookie };
+    const changed = idx < 0 || item.cookie !== old.cookie || item.token !== old.token || item.appId !== old.appId;
+    if (changed) {
+        if (idx >= 0) list[idx] = item;
+        else list.push(item);
+        $.setdata(JSON.stringify(list), KEY_LOGIN);
+    }
+    $.log(`[INFO] ${mask(phone)} ${changed ? "已保存" : "未变"},共 ${list.length} 个号码`);
+    return { item, changed, isNew: idx < 0, count: list.length };
+}
 
-    $.log(`[INFO] 已保存 ${mask(phone)},共 ${list.length} 个号码`);
-    $.msg("中国联通", "✅ 中国联通 Cookie 获取成功", `ℹ️ 号码:${mask(phone)}${idx >= 0 ? "(已更新)" : "(新增)"}\nℹ️ 已保存:${list.length} 个号码`);
+function notify(phone, r) {
+    $.msg("中国联通", "✅ 中国联通 Cookie 获取成功", `ℹ️ 号码:${mask(phone)}${r.isNew ? "(新增)" : "(已更新)"}\nℹ️ 已保存:${r.count} 个号码`);
+    lastNotify(phone, Date.now());
+}
+
+function lastNotify(phone, t) {
+    let map = {};
+    try {
+        map = JSON.parse($.getdata(KEY_NOTIFY) || "{}") || {};
+    } catch (e) {}
+    if (t === undefined) return Number(map[phone]) || 0;
+    map[phone] = t;
+    $.setdata(JSON.stringify(map), KEY_NOTIFY);
 }
 
 function skip(reason) {
     $.log(`[WARN] ${reason},跳过`);
     $.msg("中国联通", "⚠️ 中国联通 Cookie 未保存", `❌ ${reason}\nℹ️ 划掉 APP 重开再试;仍不行把 Loon 日志发给作者`);
+}
+
+// 请求头 Cookie;HTTP/2 多个 cookie 头可能被合成多行并带「cookie:」前缀
+function requestCookie() {
+    return header($request && $request.headers, "cookie").replace(/^\s*cookie:\s*/gim, "").replace(/\n/g, "; ");
+}
+
+function isPhone(p) {
+    return /^1\d{10}$/.test(p);
 }
 
 function str(v) {
@@ -189,15 +244,14 @@ function cookieValue(s, name) {
     return hit ? hit[1] : "";
 }
 
-// 旧 Cookie 按名字覆盖上新的,空值视为删除
-function mergeCookies(old, setCookie) {
+// 旧 Cookie 按名字覆盖上新的,空值视为删除;isSet 时 add 是 Set-Cookie(每段只取第一个 name=value)
+function mergeCookies(old, add, isSet) {
     const jar = {};
     for (const [k, v] of cookiePairs(old)) jar[k] = v;
-    for (const line of String(setCookie || "").split(/,\s*(?=[^;,=\s]+=)/)) {
-        const pair = line.split(";")[0].trim();
-        const i = pair.indexOf("=");
-        if (i <= 0) continue;
-        const k = pair.slice(0, i).trim(), v = pair.slice(i + 1).trim();
+    const pairs = isSet
+        ? String(add || "").split(/,\s*(?=[^;,=\s]+=)/).map((line) => cookiePairs(line.split(";")[0])[0]).filter(Boolean)
+        : cookiePairs(add);
+    for (const [k, v] of pairs) {
         if (v) jar[k] = v;
         else delete jar[k];
     }
