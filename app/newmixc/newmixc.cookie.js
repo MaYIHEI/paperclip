@@ -5,7 +5,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-10
+ * @Updated: 2026-12-11
  */
 
 const $ = new Env("一点万象 [Cookie]");
@@ -72,12 +72,14 @@ const CK_KEY = 'newmixc_data';
             $.done();
             return;
         }
+        const oldToken = idx >= 0 ? list[idx].token : '';
         if (idx >= 0) list[idx] = data;
         else list.push(data);
 
         $.setdata(JSON.stringify(list), CK_KEY);
         $.log(`[INFO] 已更新 token, phone=${maskPhone(phone)}, mallNo=${data.mallNo}, 共 ${list.length} 个账号`);
         $.setdata('', 'newmixc_status'); // 新 Cookie 待签到验证,先撤掉旧的体检结果
+        if (oldToken !== data.token) $.setdata(String(Date.now()), 'newmixc_ck'); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
         $.msg('一点万象', '✅ 一点万象 Cookie 获取成功', `账号 ${maskPhone(phone)} · 商场 ${data.mallNo}${list.length > 1 ? ` · 共 ${list.length} 个账号` : ''}`);
     } catch (e) {
         $.log('[ERROR] cookie 抓取失败: ' + e);
