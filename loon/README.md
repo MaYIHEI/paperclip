@@ -16,6 +16,7 @@ Loon 专用插件文件,后缀 `.lpx`(Loon Plugin Extension,旧称 `.plugin`,内
 | [`agentrouter/`](./agentrouter/) | AgentRouter 每日登录签到，插件内配置单账号或多账号 | ✅ 维护中 | [点击复制](https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/agentrouter/agentrouter.lpx) |
 | [`sgcc/`](./sgcc/) | 网上国网积分每日签到，插件内填写手机号和密码，无需抓包 | ✅ 维护中 | [点击复制](https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/sgcc/sgcc.lpx) |
 | [`cmcc/`](./cmcc/) | 中国移动签到赢好礼每日签到，自动续登免短信，顺带查询积分 | ✅ 维护中 | [点击复制](https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/cmcc/cmcc.lpx) |
+| [`unicom/`](./unicom/) | 中国联通 Cookie 抓取，给 Scripting 移动组件查话费流量，支持多号码 | 🧪 待验证 | [点击复制](https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/unicom/unicom.lpx) |
 | [`meituan/`](./meituan/) | 美团去广告：隐藏视频/小团 Tab、推荐流、搜索热词、开屏与购物车横幅（转自 ZenmoFeiShi） | ✅ 维护中 | [点击复制](https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/meituan/MT.lpx) |
 | [`hellobike/`](./hellobike/) | 哈啰净化：去弹窗、首页推荐流、借钱入口、会员横条和我的页推广（转自 ZenmoFeiShi） | ✅ 维护中 | [点击复制](https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/hellobike/hellobike.lpx) |
 | [`txvideo/`](./txvideo/) | 腾讯视频净化：去开屏与播放前广告、底部多余 Tab、我的页顶部广告（转自 ZenmoFeiShi） | 🧪 待验证 | [点击复制](https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/txvideo/txvideo.lpx) |
