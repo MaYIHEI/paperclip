@@ -6,7 +6,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-10
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [MITM]
@@ -74,7 +74,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
 const CHECKIN_RUN = typeof $request !== 'undefined' && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: $.getdata('tingtingfm_status') || '{}' } }); }
 
-const SCRIPT_VERSION = "2026-12-10.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY = 'tingtingfm_data';        // 存的是含 s_k 会话密钥的完整 User-Agent
@@ -115,7 +115,9 @@ function getCookie() {
             '请确认已开启 MITM 并进「我的 → 任务中心」页面');
         return;
     }
+    const ckChanged = ((($.getdata(CK_KEY) || '').match(/s_k:([^;)]+)/) || [])[1]) !== m[1];
     $.setdata(ua, CK_KEY);
+    if (ckChanged) $.setdata(String(Date.now()), 'tingtingfm_ck'); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
     $.setdata('', 'tingtingfm_status'); // 新 Cookie 待签到验证,先撤掉旧的体检结果
     $.msg($.name, '✅ 听听FM Cookie 获取成功', `s_k: ${maskToken(m[1])}`);
 }
