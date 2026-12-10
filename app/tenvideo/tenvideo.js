@@ -7,7 +7,7 @@
  * @Author: @WowYiJiu
  * @Modifier: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-10
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [MITM]
@@ -76,7 +76,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("tenvideo_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-10.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK = "tenvideo_cookie"; // 完整 cookie(含 vqq_refresh_token 等),刷新后滚动更新
@@ -99,7 +99,9 @@ function captureAuth() {
         const hasRT = /vqq_refresh_token=/.test(cookie);
         $.log(`[capture] 触发 ${($request.url || "").split("?")[0]} cookie长度=${cookie.length} refresh_token=${hasRT ? "有" : "无"}`);
         if (hasRT) {
+            const ckChanged = ((($.getdata(CK) || "").match(/vqq_refresh_token=([^;]+)/) || [])[1]) !== (cookie.match(/vqq_refresh_token=([^;]+)/) || [])[1];
             $.setdata(cookie, CK);
+            if (ckChanged) $.setdata(String(Date.now()), "tenvideo_ck"); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
             $.setdata("", "tenvideo_status"); // 新 Cookie 待签到验证,先撤掉旧的体检结果
             $.msg($.name, "✅ 腾讯视频 Cookie 获取成功", "可关掉网页,cron 自动签到");
             return;
