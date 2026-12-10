@@ -16,7 +16,7 @@
 | [`app/`](./app/) | 原生 APP 签到、自动化脚本 | [查看](./app/README.md) |
 | [`proxy/`](./proxy/) | 通用代理重写规则、Hostname、URL Filter | [查看](./proxy/README.md) |
 | [`loon/`](./loon/) | Loon 插件(`.lpx`),含签到合集与 Cookie 抓取合集 | [查看](./loon/README.md) |
-| [`surge/`](./surge/) | Surge 专用 `.sgmodule` 文件 | [查看](./surge/README.md) |
+| [`surge/`](./surge/) | Surge 模块(`.sgmodule`),含签到合集 | [查看](./surge/README.md) |
 
 每个子目录的 README 里有该类下所有脚本的清单、引用地址、使用说明。
 
