@@ -15,7 +15,7 @@
 ## 使用步骤
 
 1. 安装模块（地址见下）
-2. 抓 Cookie：Surge 暂时没有 Cookie 抓取合集，按要用的脚本 README 里「Surge」一节加上它的抓取重写和 MITM，进对应 App / 小程序页面，收到 `✅ <名称> Cookie 获取成功` 后去掉即可
+2. 抓 Cookie：装「[Cookie 抓取合集](../paperclip-cookie/)」模块，进对应 App / 小程序页面，收到 `✅ <名称> Cookie 获取成功` 后关掉该模块
 3. 签到开关默认全开，不想签的脚本在模块参数里把它的值改成 `#`
 4. 每天按各脚本 README 的时间自动签到；到汇总时间（默认 11:30）收到一条「签到汇总」，点开是签到战报
 
@@ -53,6 +53,7 @@ https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/surge/pap
 | 日期 | 变更 |
 |---|---|
 | 2026-12-10 | 初版：对照 Loon 签到合集，42 个签到开关 + 签到汇总 + 签到战报 + 面板 |
+| 2026-12-11 | 改由 Loon 签到合集自动生成；Cookie 改用 Cookie 抓取合集模块 |
 
 ## 已知限制
 
