@@ -948,6 +948,7 @@
       "id": "paperclip.wps",
       "name": "WPS",
       "keys": [
+        "wps_accounts",
         "wps_sid",
         "wps_clear",
         "wps_task_hot",
@@ -960,19 +961,27 @@
       ],
       "settings": [
         {
+          "id": "wps_accounts",
+          "name": "已保存账号",
+          "val": "",
+          "type": "textarea",
+          "placeholder": "进活动页自动抓，每个账号一条",
+          "desc": "多账号列表，切换账号后各进一次活动页自动追加;同一账号重抓会覆盖"
+        },
+        {
           "id": "wps_sid",
-          "name": "Cookie(wps_sid)",
+          "name": "手填 Cookie(wps_sid)",
           "val": "",
           "type": "text",
-          "placeholder": "进活动页自动抓，或手填",
-          "desc": "WPS 登录态 wps_sid(长效，抓一次长期用);留空靠抓取自动写入"
+          "placeholder": "一般留空",
+          "desc": "手填一个 wps_sid，下次运行自动加进账号列表并清空本栏"
         },
         {
           "id": "wps_clear",
           "name": "清除 Cookie",
           "val": false,
           "type": "boolean",
-          "desc": "开启后运行一次会清空已抓 wps_sid 并自动复位为关闭;之后重新抓取"
+          "desc": "开启后运行一次会清空全部已抓账号并自动复位为关闭;之后重新抓取"
         },
         {
           "id": "wps_task_hot",
