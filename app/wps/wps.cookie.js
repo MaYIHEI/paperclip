@@ -5,7 +5,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-10
+ * @Updated: 2026-12-11
  */
 
 const $ = new Env("WPS [Cookie]");
@@ -54,11 +54,13 @@ const LIST_KEY = "wps_accounts"; // 账号列表 [{uid, sid}],按 uid 去重:同
     }
 
     const i = list.findIndex((a) => a && a.uid === uid);
+    const changed = i < 0 || list[i].sid !== sid;
     if (i >= 0) list[i] = { uid, sid };
     else list.push({ uid, sid });
     $.setdata(JSON.stringify(list), LIST_KEY);
     $.log(`[INFO] 已保存 ${maskUid(uid)} (${maskSid(sid)}),共 ${list.length} 个账号`);
     $.setdata("", "wps_status"); // 新 Cookie 待签到验证,先撤掉旧的体检结果
+    if (changed) $.setdata(String(Date.now()), "wps_ck"); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
     $.msg("WPS", "✅ WPS Cookie 获取成功", `ℹ️ 账号:${maskUid(uid)}${i >= 0 ? "(已更新)" : "(新增)"}\nℹ️ 已保存:${list.length} 个账号`);
 })().catch((e) => $.log("[ERROR] cookie 抓取失败: " + e)).finally(() => $.done());
 
