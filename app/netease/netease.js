@@ -1,7 +1,7 @@
 /**
  * 网易云 · 网易云音乐 App 云贝签到 + 每日云贝任务
  *
- * 抓取:打开网易云音乐 App → 进「云贝中心」,自动抓登录 Cookie
+ * 抓取:打开网易云音乐 App → 进「云贝中心」,自动抓登录 Cookie;换账号登录后再进一次即可添加多个账号
  * 签到:cron 云贝签到、VIP 签到、听歌/浏览/分享任务、红包雨、免费抽奖、预约领云贝(红包雨分时段,一天跑 5 次)
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
@@ -74,7 +74,7 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("netease_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-09.r3"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-10.r1"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_COOKIE = "netease_cookie";
@@ -96,7 +96,8 @@ const GAMES = [
 ];
 
 // ─── 抓 Cookie ───────────────────────────────────────────────────────────────
-function getCookie() {
+// 账号列表存在 netease_cookie:[{uid, name, token}],按用户 ID 区分;同账号重抓覆盖,新账号追加
+async function getCookie() {
     $.log(`[INFO] 抓取钩子触发 ${$request.url}`);
     const h = $request.headers || {};
     // Loon 走 HTTP/2 时 Cookie 会拆成多个头,全部拼起来再找
@@ -107,38 +108,100 @@ function getCookie() {
         return;
     }
     const token = m[1];
+    const list = loadAccounts();
     // 云贝中心会连发几次同一请求,凭据没变就不重复通知
-    if ($.getdata(KEY_COOKIE) === token) {
+    if (list.some((a) => a.token === token)) {
         $.log("[INFO] Cookie 未变化");
         return;
     }
-    $.setdata(token, KEY_COOKIE);
-    $.setdata("", STATUS_KEY); // 新 Cookie 待签到验证,先撤掉旧的结果
-    $.msg($.name, "✅ 网易云 Cookie 获取成功", `MUSIC_U: ${mask(token)}`);
+    const acc = await api(`MUSIC_U=${token}`, "/api/nuser/account/get");
+    if (!acc || !acc.account) {
+        $.log(`[WARN] 抓到的 Cookie 查不到账号,跳过: ${JSON.stringify(acc).slice(0, 200)}`);
+        return;
+    }
+    const uid = acc.account.id, name = (acc.profile && acc.profile.nickname) || String(uid);
+    const i = list.findIndex((a) => a.uid === uid);
+    if (i >= 0) list[i] = { uid, name, token };
+    else list.push({ uid, name, token });
+    saveAccounts(list);
+    if (list.length === 1) $.setdata("", STATUS_KEY); // 单账号:新 Cookie 待签到验证,先撤掉旧结果;多账号时保留,别丢了其他账号今天的累计
+    $.msg($.name, "✅ 网易云 Cookie 获取成功", `${i >= 0 ? "已更新" : "已添加"}账号:${maskName(name)}(共 ${list.length} 个)\nMUSIC_U: ${mask(token)}`);
+}
+
+// 读账号列表;旧版只存了一串 MUSIC_U,读出来当作一个还没查过用户 ID 的账号
+function loadAccounts() {
+    const raw = $.getdata(KEY_COOKIE);
+    if (!raw) return [];
+    const list = parseJSON(raw);
+    return Array.isArray(list) ? list : [{ uid: 0, name: "", token: raw }];
+}
+
+function saveAccounts(list) {
+    $.setdata(JSON.stringify(list), KEY_COOKIE);
 }
 
 // ─── 签到 ────────────────────────────────────────────────────────────────────
 async function main() {
-    const token = $.getdata(KEY_COOKIE);
-    if (!token) {
+    const list = loadAccounts();
+    if (!list.length) {
         saveStatus("none", "未抓取 Cookie");
         $.msg($.name, "🚫 缺少 Cookie", "ℹ️ 抓取:开启重写规则，打开网易云音乐 App → 进「云贝中心」");
         return;
     }
-    const cookie = `MUSIC_U=${token}`;
+    // 多个账号同时跑:每个账号内部仍按原来的间隔一项项做,总耗时和单账号差不多,不会超时
+    const res = await Promise.all(list.map((a) => runAccount(a).catch((e) => ({ s: "fail", title: "❌ 运行异常", text: `❌ 运行异常:${String(e).slice(0, 100)}`, why: String(e).slice(0, 40) }))));
 
+    // 旧版单账号数据补上用户 ID 和昵称;同一账号重复的只留一条
+    const seen = new Set(), next = [];
+    list.forEach((a, k) => {
+        const r = res[k];
+        if (r.uid) Object.assign(a, { uid: r.uid, name: r.name });
+        if (a.uid && seen.has(a.uid)) return;
+        seen.add(a.uid);
+        next.push(a);
+    });
+    if (JSON.stringify(next) !== $.getdata(KEY_COOKIE)) saveAccounts(next);
+
+    // 一天跑多次:今日云贝按账号累计,当天的旧记录接着加
+    const old = parseJSON($.getdata(STATUS_KEY));
+    const today = old && old.t && day(old.t) === day(Date.now());
+    // 旧版记录只有合计 gain,单账号时算到这个账号上
+    const gains = !today ? {} : old.gains ? Object.assign({}, old.gains) : old.gain && res.length === 1 && res[0].uid ? { [res[0].uid]: old.gain } : {};
+    res.forEach((r) => { if (r.uid) gains[r.uid] = (gains[r.uid] || 0) + (r.gain || 0); });
+    const total = Object.values(gains).reduce((x, y) => x + y, 0);
+    const assets = res.filter((r) => r.balance !== undefined).map((r) => r.balance);
+    const asset = assets.length ? `云贝 ${assets.join(" / ")}` : undefined;
+
+    if (res.length === 1) {
+        const r = res[0];
+        if (r.s !== "ok") saveStatus(r.s, r.why);
+        else {
+            const parts = [total > 0 ? `今日 +${total} 云贝` : "今日已签"];
+            if (r.rain) parts.push(`红包雨 ${r.rain}`);
+            if (r.undone.length) parts.push(`没完成:${r.undone.join("、")}`);
+            saveStatus("ok", parts.join(" · "), asset, total, gains);
+        }
+        $.msg($.name, r.title, r.text);
+        return;
+    }
+
+    const count = (s) => res.filter((r) => r.s === s).length;
+    const ok = count("ok"), ck = count("cookie"), bad = count("fail");
+    const parts = [`${res.length} 个账号:` + [ok && `✅ ${ok}`, ck && `🚫 ${ck}`, bad && `❌ ${bad}`].filter(Boolean).join(" · ")];
+    if (total > 0) parts.push(`今日 +${total} 云贝`);
+    // 有账号要重抓时整体记为需重抓,汇总里才会提醒
+    saveStatus(ck ? "cookie" : bad && !ok ? "fail" : "ok", parts.join(" · "), asset, total, gains);
+    const title = ck ? "🚫 有账号 Cookie 已失效" : bad ? "⚠️ 部分账号失败" : res.some((r) => r.undone && r.undone.length) ? "⚠️ 部分没完成" : res.some((r) => r.gain > 0) ? "✅ 签到成功" : "✨ 今日已签到";
+    $.msg($.name, title, res.map((r, k) => `👤 ${maskName(r.name || list[k].name) || `账号 ${k + 1}`}\n${r.text}`).join("\n\n"));
+}
+
+// 跑一个账号:返回 { s, uid, name, title, text, why, gain, balance, rain, undone }
+async function runAccount(a) {
+    const cookie = `MUSIC_U=${a.token}`;
     const acc = await api(cookie, "/api/nuser/account/get");
-    if (!acc) {
-        saveStatus("fail", "账号查询无响应");
-        $.msg($.name, "❌ 网络无响应", "❌ 账号查询:无响应，稍后手动运行一次");
-        return;
-    }
-    if (!acc.account || acc.code === 301) {
-        saveStatus("cookie", "登录已失效");
-        $.msg($.name, "🚫 Cookie 已失效", "❌ 登录:已失效\nℹ️ 重新抓取:打开网易云音乐 App → 进「云贝中心」");
-        return;
-    }
-    const uid = acc.account.id;
+    if (!acc) return { s: "fail", title: "❌ 网络无响应", text: "❌ 账号查询:无响应，稍后手动运行一次", why: "账号查询无响应" };
+    if (!acc.account || acc.code === 301) return { s: "cookie", title: "🚫 Cookie 已失效", text: "❌ 登录:已失效\nℹ️ 重新抓取:打开网易云音乐 App → 进「云贝中心」", why: "登录已失效" };
+    const uid = acc.account.id, name = (acc.profile && acc.profile.nickname) || a.name;
 
     // 每项独立跑,一项出错不影响后面
     const steps = [
@@ -152,12 +215,12 @@ async function main() {
     ];
     const lines = [], undone = [];
     let gain = 0, rain = "";
-    for (const [name, fn] of steps) {
+    for (const [n, fn] of steps) {
         let r;
         try {
             r = await fn();
         } catch (e) {
-            r = { line: `❌ ${name}:${String(e).slice(0, 60)}`, undone: [name] };
+            r = { line: `❌ ${n}:${String(e).slice(0, 60)}`, undone: [n] };
         }
         lines.push(...[].concat(r.line));
         gain += r.gain || 0;
@@ -168,15 +231,8 @@ async function main() {
     const home = await api(cookie, "/api/pointmall/point/home/core");
     const balance = home && home.data ? home.data.yunbeiBalance : undefined;
     if (balance !== undefined) lines.push(`云贝 ${balance}`);
-
-    // 一天跑多次:摘要写今天累计拿到的云贝,当天的旧记录接着累加
-    const old = parseJSON($.getdata(STATUS_KEY));
-    const total = gain + (old && old.s === "ok" && old.t && day(old.t) === day(Date.now()) ? old.gain || 0 : 0);
-    const parts = [total > 0 ? `今日 +${total} 云贝` : "今日已签"];
-    if (rain) parts.push(`红包雨 ${rain}`);
-    if (undone.length) parts.push(`没完成:${undone.join("、")}`);
-    saveStatus("ok", parts.join(" · "), balance, total);
-    $.msg($.name, undone.length ? "⚠️ 部分没完成" : gain > 0 ? "✅ 签到成功" : "✨ 今日已签到", lines.join("\n"));
+    const title = undone.length ? "⚠️ 部分没完成" : gain > 0 ? "✅ 签到成功" : "✨ 今日已签到";
+    return { s: "ok", uid, name, title, text: lines.join("\n"), gain, balance, rain, undone };
 }
 
 // 云贝签到:已签时返回 sign:false
@@ -348,10 +404,11 @@ function api(cookie, path, data = {}) {
 }
 
 // 记录本次结果,供「签到汇总」:ok 正常 / cookie 需重新抓取 / fail 其他失败 / none 未使用
-function saveStatus(s, msg, balance, gain) {
+function saveStatus(s, msg, asset, gain, gains) {
     const rec = { s, msg: String(msg).slice(0, 100) };
-    if (balance !== undefined && balance !== null) rec.asset = `云贝 ${balance}`;
-    if (gain !== undefined) rec.gain = gain; // 今日累计云贝,同一天再次运行时接着加
+    if (asset) rec.asset = asset;
+    if (gain !== undefined) rec.gain = gain; // 今日累计云贝(所有账号合计)
+    if (gains) rec.gains = gains; // 按用户 ID 的今日累计,同一天再次运行时接着加
     checkinReport(STATUS_KEY, rec, { name: "网易云", author: "MaYIHEI", run: "http://1.1.1.1/checkin/netease", open: "https://apps.apple.com/app/id590338362" });
 }
 
@@ -372,6 +429,13 @@ function parseJSON(s) {
 function mask(s) {
     if (!s || s.length < 12) return "***";
     return s.slice(0, 6) + "..." + s.slice(-4);
+}
+
+// 昵称脱敏:留首尾各一个字
+function maskName(s) {
+    s = String(s || "");
+    if (s.length <= 2) return s ? s[0] + "*" : "";
+    return s[0] + "*".repeat(Math.min(s.length - 2, 3)) + s[s.length - 1];
 }
 
 // 调试日志:BoxJS 设 netease_debug=true 才打印接口原始响应
@@ -530,8 +594,7 @@ function md5Hex(str) {
 
 // ─── 入口(放在最后:加密表等常量要先初始化)──────────────────────────────────
 if (typeof $request !== "undefined" && !CHECKIN_RUN) {
-    getCookie();
-    $.done();
+    getCookie().finally(() => $.done());
 } else {
     (async () => {
         if (JSON.parse($.getdata(CLEAR_KEY) || "false")) {
