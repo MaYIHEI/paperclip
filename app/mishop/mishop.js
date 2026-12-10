@@ -74,7 +74,7 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
 const CHECKIN_RUN = typeof $request !== 'undefined' && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: $.getdata('mishop_status') || '{}' } }); }
 
-const SCRIPT_VERSION = "2026-12-09.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-10.r1"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY = 'mishop_data';
@@ -185,7 +185,6 @@ if (JSON.parse($.getdata("mishop_clear") || "false")) {
             ? `${awards.join(' · ')}${doneInSeries ? ` · 连签 ${doneInSeries} 天` : ''}`
             : `连签 ${doneInSeries || '?'} 天`;
 
-        $.log(`✅ ${body}`);
         saveStatus('ok', body);
         $.msg($.name, `✅ ${userId} 签到成功`, body);
     } catch (e) {
