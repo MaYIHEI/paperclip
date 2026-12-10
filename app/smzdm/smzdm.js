@@ -74,7 +74,7 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("smzdm_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-10.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-10.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_COOKIE = "smzdm_cookie";
@@ -162,7 +162,6 @@ async function main() {
     const gain = signedNow && (String(r.error_msg).match(/\+\d+积分/) || [])[0];
     saveStatus("ok", gain ? `今日 ${gain}` : "今日已签到", asset);
     if (asset) lines.push(asset);
-    $.log(lines.join("\n"));
     $.msg($.name, signedNow ? "✅ 签到成功" : "✨ 今日已签到", lines.join("\n"));
 }
 
