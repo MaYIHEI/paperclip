@@ -93,7 +93,7 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("unicom_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-10.r4"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-10.r5"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_LOGIN = "unicom_login"; // [{ appId, token, cookie }],Scripting 移动组件从 BoxJS 导入
@@ -156,7 +156,6 @@ async function main() {
     else if (bad.some((r) => r.state === "cookie")) saveStatus("cookie", multi ? `${bad.map((r) => r.phone).join("、")} 登录已失效` : "登录已失效", asset);
     else saveStatus("fail", bad[0].error, asset);
 
-    $.log(body);
     const title = bad.length ? (bad.some((r) => r.state === "cookie") ? "🚫 Cookie 已失效" : "❌ 签到失败") : signedNow ? "✅ 签到成功" : "✨ 今日已签到";
     $.msg($.name, title, body + (bad.some((r) => r.state === "cookie") ? `\n${RECAPTURE}` : ""));
 }
