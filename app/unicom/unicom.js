@@ -6,7 +6,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-10
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [MITM]
@@ -93,7 +93,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("unicom_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-10.r6"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r7"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_LOGIN = "unicom_login"; // [{ appId, token, cookie }],Scripting 移动组件从 BoxJS 导入
@@ -436,6 +436,7 @@ function save(phone, sources, cred) {
         else list.push(item);
         $.setdata(JSON.stringify(list), KEY_LOGIN);
     }
+    if (cred && item.token && item.token !== old.token) $.setdata(String(Date.now()), "unicom_ck"); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
     $.log(`[INFO] ${mask(phone)} ${changed ? "已保存" : "未变"},共 ${list.length} 个号码`);
     return { item, changed, isNew: idx < 0, count: list.length };
 }
