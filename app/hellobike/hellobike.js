@@ -6,7 +6,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-10
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [MITM]
@@ -74,7 +74,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("hellobike_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-10.r2"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r3"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_TOKEN = "hellobike_token";
@@ -131,6 +131,7 @@ function getCookie() {
     $.setdata(token, KEY_TOKEN);
     $.setdata("", STATUS_KEY); // 新 Cookie 待签到验证,先撤掉旧的结果
     const st = loadState();
+    $.setdata(String(Date.now()), "hellobike_ck"); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
     st.warned = false;
     $.setdata(JSON.stringify(st), STATE_KEY);
     $.msg($.name, "✅ 哈啰 Cookie 获取成功", `token: ${mask(token)}`);
