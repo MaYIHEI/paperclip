@@ -74,7 +74,7 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("hellobike_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-09.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-10.r1"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_TOKEN = "hellobike_token";
@@ -236,9 +236,9 @@ async function main() {
     const asset = pd ? `奖励金 ${pd.points}(¥${pd.amount})` : undefined;
     saveStatus("ok", summary(st), asset);
 
-    $.log(lines.join("\n"));
-    // 当天第一次签到、或手动「立即签到」才弹通知;其余定时运行只更新签到汇总
-    if (signedNow || CHECKIN_RUN) {
+    // 当天第一次签到、或手动「立即签到」才弹通知(通知内容会进日志);其余定时运行只更新签到汇总,结果打进日志
+    if (!(signedNow || CHECKIN_RUN)) $.log(lines.join("\n"));
+    else {
         if (st.boxN || st.giftN) lines.push(`ℹ️ 今天累计:${[st.boxN ? `宝箱 ${st.boxN} 次 +${st.box}` : "", st.giftN ? `限时礼物 ${st.giftN} 次` : ""].filter(Boolean).join(" · ")}`);
         if (asset) lines.push(asset);
         $.msg($.name, signedNow ? "✅ 签到成功" : "✨ 今日已签到", lines.join("\n"));
