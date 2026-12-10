@@ -6,7 +6,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-10
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [MITM]
@@ -78,7 +78,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
     };
 }
 
-const SCRIPT_VERSION = "2026-12-10.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY = "milottery_data";
@@ -167,6 +167,7 @@ function capture() {
     const persisted = $.getdata(CK_KEY);
     if (ok && persisted && notify) {
         $.setdata("", "milottery_status"); // 新 Cookie 待签到验证,先撤掉旧的体检结果
+        $.setdata(String(Date.now()), "milottery_ck"); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
         $.msg($.name, "", "✅ 小米抽奖 Cookie 获取成功");
     } else if (!ok || !persisted) {
         $.msg($.name, "❌ Cookie 保存失败", "请查看脚本日志后重试");
