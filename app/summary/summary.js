@@ -34,7 +34,7 @@
 
 const $ = new Env("Paperclip 签到汇总");
 
-const SCRIPT_VERSION = "2026-12-10.r4"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-10.r5"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // 本仓库脚本 [显示名, 状态 key]:登记索引里还没有它们时兜底;没装或从未运行的脚本没有记录,自动跳过
@@ -59,6 +59,7 @@ const SCRIPTS = [
     ["AgentRouter", "agentrouter_status"],
     ["网上国网", "sgcc_status"],
     ["中国移动", "cmcc_status"],
+    ["中国联通", "unicom_status"],
     ["小黑盒", "heybox_status"],
     ["百度网盘", "baidunetdisk_status"],
     ["徕芬", "laifen_status"],
@@ -103,6 +104,7 @@ const COOKIE_KEYS = {
     pan1_status: ["pan1_data"],
     sgcc_status: ["sgcc_session", "sgcc_device", "sgcc_sms_pending", "sgcc_sms"],
     cmcc_status: ["cmcc_login", "cmcc_score", "cmcc_constid"],
+    unicom_status: ["unicom_login"],
     heybox_status: ["heybox_data"],
     baidunetdisk_status: ["baidunetdisk_data", "baidunetdisk_track"],
     laifen_status: ["laifen_data"],
