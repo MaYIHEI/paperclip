@@ -71,6 +71,7 @@ https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/pape
 | 2026-12-09 | 加入哈啰（每 5 分钟运行，领宝箱和限时礼物） |
 | 2026-12-10 | 加入爱康 |
 | 2026-12-10 | 加入什么值得买 |
+| 2026-12-10 | 加入中国联通 |
 
 ## 已知限制
 
