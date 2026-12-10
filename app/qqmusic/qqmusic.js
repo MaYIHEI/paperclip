@@ -6,7 +6,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-10
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [MITM]
@@ -88,7 +88,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
     };
 }
 
-const SCRIPT_VERSION = "2026-12-10.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY = "qqmusic_data"; // { uin, authst, refresh_key, login_type, coin_act_id, coin_scene_id, ts }
@@ -151,7 +151,9 @@ function getCookie() {
             coin_scene_id: coin.sceneID || old.coin_scene_id || "",
             ts: Date.now(),
         };
+        const ckChanged = (old.refresh_key || old.authst) !== (refresh_key || authst);
         $.setjson(saved, CK_KEY);
+        if (ckChanged) $.setdata(String(Date.now()), "qqmusic_ck"); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
         $.setdata("", "qqmusic_status"); // 新 Cookie 待签到验证,先撤掉旧的体检结果
         $.msg($.name, "✅ QQ音乐 Cookie 获取成功", "可关闭抓包,主脚本会自动续期并签到");
         $.log(`[INFO] 已保存 (loginType=${login_type}, refresh_key=${saved.refresh_key ? "有" : "无"}, 金币活动${saved.coin_act_id ? "已识别" : "用默认值"})`);
