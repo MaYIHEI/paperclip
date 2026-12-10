@@ -46,7 +46,7 @@ heybox = switch,true,tag=【小黑盒】签到
 milottery = switch,true,tag=【小米抽奖】签到
 mishop = switch,true,tag=【小米商城】签到
 youpin = switch,true,tag=【小米有品】签到
-newmixc = switch,true,tag=【一点万象】签到
+newmixc = switch,true,tag=【一点万象】签到,desc=多个账号：在 App 里换账号登录后各抓一次 Cookie，签到时挨个签
 youzan = switch,true,tag=【影视飓风】签到
 cmcc = switch,true,tag=【中国移动】签到
 unicom = switch,true,tag=【中国联通】签到、浏览任务与月签
