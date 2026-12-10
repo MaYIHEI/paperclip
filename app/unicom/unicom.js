@@ -52,7 +52,7 @@
 
 const $ = new Env("中国联通");
 
-const SCRIPT_VERSION = "2026-12-10.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-10.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_LOGIN = "unicom_login"; // [{ appId, token, cookie }],Scripting 移动组件从 BoxJS 导入
@@ -88,28 +88,27 @@ function onResponse() {
     try {
         body = JSON.parse($response.body || "");
     } catch (e) {
-        $.log("[WARN] 响应不是 JSON,跳过");
-        return;
+        return skip("响应不是 JSON");
     }
     const data = body.data && typeof body.data === "object" ? body.data : {};
     const code = body.code === undefined ? "" : String(body.code);
     if (code && code !== "0" && code !== "0000") {
-        $.log(`[WARN] 登录未成功 code=${code},跳过`);
-        return;
+        return skip(`登录未成功 code=${code}`);
     }
 
     const setCookie = header($response.headers, "set-cookie");
+    // App 已登录时请求里就带着有效的 ecs_token,服务器不再下发,要从请求 Cookie 里拿
+    const reqCookie = header($request && $request.headers, "cookie").replace(/^\s*cookie:\s*/gim, "").replace(/\n/g, "; ");
     let req = {};
     try {
         req = JSON.parse($.getdata(KEY_REQ) || "{}") || {};
     } catch (e) {}
 
-    const phone = [body.desmobile, data.desmobile, cookieValue(setCookie, "c_mobile")].map(str).find((p) => /^1\d{10}$/.test(p));
+    const phone = [body.desmobile, data.desmobile, cookieValue(setCookie, "c_mobile"), cookieValue(reqCookie, "c_mobile")].map(str).find((p) => /^1\d{10}$/.test(p));
     const token = str(body.token_online) || str(data.token_online) || str(req.token);
     const appId = str(body.appId) || str(data.appId) || str(req.appId);
     if (!phone || !token || !appId) {
-        $.log(`[WARN] 缺字段 phone=${!!phone} token=${!!token} appId=${!!appId},跳过`);
-        return;
+        return skip(`缺字段:${[!phone && "手机号", !token && "token", !appId && "appId"].filter(Boolean).join("、")}`);
     }
 
     let list = [];
@@ -119,12 +118,11 @@ function onResponse() {
     } catch (e) {}
     const idx = list.findIndex((it) => it && cookieValue(it.cookie, "c_mobile") === phone);
 
-    // 只合并同一号码的旧 Cookie,换号时不带上别的号的
-    let cookie = mergeCookies(idx >= 0 ? list[idx].cookie : "", setCookie);
-    if (!/(^|; )ecs_token=/.test(cookie)) {
-        $.log("[WARN] 没拿到 ecs_token,跳过");
-        return;
-    }
+    // 依次合并:该号已存的 → 请求带的 → 响应下发的;换号时请求 Cookie 可能是旧号的,手机号对不上就不用
+    const reqMobile = cookieValue(reqCookie, "c_mobile");
+    const base = [idx >= 0 ? list[idx].cookie : "", !reqMobile || reqMobile === phone ? reqCookie : ""].filter(Boolean).join("; ");
+    let cookie = mergeCookies(base, setCookie);
+    if (!/(^|; )ecs_token=/.test(cookie)) return skip("没拿到 ecs_token");
     if (cookieValue(cookie, "c_mobile") !== phone) cookie = mergeCookies(cookie, `c_mobile=${phone}`);
 
     const item = { appId, token, cookie };
@@ -135,6 +133,11 @@ function onResponse() {
 
     $.log(`[INFO] 已保存 ${mask(phone)},共 ${list.length} 个号码`);
     $.msg("中国联通", "✅ 中国联通 Cookie 获取成功", `ℹ️ 号码:${mask(phone)}${idx >= 0 ? "(已更新)" : "(新增)"}\nℹ️ 已保存:${list.length} 个号码`);
+}
+
+function skip(reason) {
+    $.log(`[WARN] ${reason},跳过`);
+    $.msg("中国联通", "⚠️ 中国联通 Cookie 未保存", `❌ ${reason}\nℹ️ 划掉 APP 重开再试;仍不行把 Loon 日志发给作者`);
 }
 
 function str(v) {
