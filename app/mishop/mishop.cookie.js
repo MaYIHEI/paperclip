@@ -5,7 +5,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-05-27
+ * @Updated: 2026-12-11
  */
 
 const $ = new Env('小米商城 [Cookie]');
@@ -70,6 +70,7 @@ const CK_KEY = 'mishop_data';
         if (verify > 0) {
             $.log(`[INFO] Cookie 已更新, userId=${userId}, cookie ${cookie.length}字符, 读回 ${verify}字符`);
             $.setdata('', 'mishop_status'); // 新 Cookie 待签到验证,先撤掉旧的体检结果
+            $.setdata(String(Date.now()), 'mishop_ck'); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
             $.msg('小米商城', '✅ 小米商城 Cookie 获取成功', `账号 ${userId} · 请关闭本脚本`);
         } else {
             $.log(`[ERROR] setdata 写入失败 (ok=${ok} verify=${verify})`);
