@@ -6,7 +6,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-10
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [MITM]
@@ -70,7 +70,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
     };
 }
 
-const SCRIPT_VERSION = "2026-12-10.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // ── 持久化 key ──
@@ -181,7 +181,9 @@ function getCookie() {
     dxrisk_captcha_token: pick('x-lf-dxrisk-captcha-token') || 'undefined',
     user_agent: pick('user-agent') || UA_FALLBACK,
   };
+  const ckChanged = (($.getjson(CK_KEY, {}) || {}).usertoken) !== usertoken;
   $.setdata(JSON.stringify(data), CK_KEY);
+  if (ckChanged) $.setdata(String(Date.now()), 'lhtj_app_ck'); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
   $.setdata("", DONE_KEY); // 重新抓取 → 清今日完成标记,允许当天再签
   $.setdata('', 'lhtj_app_status'); // 新 Cookie 待签到验证,先撤掉旧的体检结果
   $.msg($.name, '', '✅ 龙湖天街 App Cookie 获取成功');
