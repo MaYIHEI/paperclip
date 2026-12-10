@@ -8,7 +8,7 @@
  * @Modifier: @Sliverkiss(修复 blackBox 参数)
  * @Modifier: MaYIHEI <https://github.com/MaYIHEI/paperclip>(适配新接口)
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-10
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [MITM]
@@ -76,7 +76,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
 const CHECKIN_RUN = typeof $request !== 'undefined' && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: $.getdata('tuhu_status') || '{}' } }); }
 
-const SCRIPT_VERSION = "2026-12-10.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 $.is_debug = ($.isNode() ? process.env['IS_DEDUG'] : $.getdata('is_debug')) || 'false';  // 调试模式
 $.token = ($.isNode() ? process.env['TUHU_TOKEN'] : $.getdata('tuhu_token')) || '';  // Token
@@ -310,6 +310,7 @@ function GetCookie() {
             $.log(`开始新增用户数据 ${$.newToken}`);
             $.setdata($.toStr($.tokenArr), 'tuhu_token');
             $.setdata('', 'tuhu_status'); // 新 Cookie 待签到验证,先撤掉旧的体检结果
+            $.setdata(String(Date.now()), 'tuhu_ck'); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
             $.msg($.name, `✅ 途虎养车 Cookie 获取成功`, ``);
         } else {
             $.log(`无需更新 Token: ${$.newToken}`);
