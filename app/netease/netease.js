@@ -6,7 +6,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-10
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [MITM]
@@ -74,7 +74,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("netease_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-10.r2"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r3"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_COOKIE = "netease_cookie";
@@ -125,6 +125,7 @@ async function getCookie() {
     else list.push({ uid, name, token });
     saveAccounts(list);
     if (list.length === 1) $.setdata("", STATUS_KEY); // 单账号:新 Cookie 待签到验证,先撤掉旧结果;多账号时保留,别丢了其他账号今天的累计
+    $.setdata(String(Date.now()), "netease_ck"); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
     $.msg($.name, "✅ 网易云 Cookie 获取成功", `${i >= 0 ? "已更新" : "已添加"}账号:${maskName(name)}(共 ${list.length} 个)\nMUSIC_U: ${mask(token)}`);
 }
 
