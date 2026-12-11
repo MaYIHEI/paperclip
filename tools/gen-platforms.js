@@ -74,6 +74,7 @@ function finish(text) {
   return text
     .replace(/refs\/heads\/testing\//g, "refs/heads/main/")
     .replace(/\/tree\/testing\//g, "/tree/main/")
+    .replace(/\/paperclip\/testing\//g, "/paperclip/main/")
     .replace(/【测试版[^】]*】/g, "")
     .replace(/（测试版）/g, "");
 }
@@ -163,9 +164,16 @@ function surgeCheckin() {
   return out.join("\n");
 }
 
+// QX 任务仓库只显示 144 像素以内的图标（12-11 真机实测：108/144 显示，180/512 不显示），
+// 所以用 qx/icons/<开关名>.png 这套 144 像素、四角不透明的小图（透明的角会透出 QX 的橙色底）。新脚本缺图时报错，按 CONTRIBUTING 补一张。
+function qxIcon(key) {
+  if (!fs.existsSync(path.join(ROOT, `qx/icons/${key}.png`))) throw new Error(`缺 QX 图标 qx/icons/${key}.png（144×144），见 CONTRIBUTING 新脚本接入清单`);
+  return `https://raw.githubusercontent.com/MaYIHEI/paperclip/testing/qx/icons/${key}.png`;
+}
+
 function qxCheckin() {
   const task = scripts.filter((s) => s.kind === "cron" && toggleName[s.enable]).map((s) =>
-    `${s.cron} ${s.url}, tag=${s.tag}, img-url=${s.img_url}, enabled=true`);
+    `${s.cron} ${s.url}, tag=${s.tag}, img-url=${qxIcon(s.enable)}, enabled=true`);
   return JSON.stringify({
     name: checkin.meta.name,
     description: "paperclip 全部在用签到脚本的定时签到。按需添加任务，Cookie 先用对应脚本的方法抓取。",
