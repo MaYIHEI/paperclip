@@ -277,7 +277,7 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
 2. 「统一通知」那一行用上面的片段
 3. `app/summary/summary.js`：`SCRIPTS` 加 `[显示名, "<id>_status"]`；`COOKIE_KEYS` 加这个脚本「清除 Cookie」时会删的键（靠账号密码登录的不加）
 4. 签到合集插件加开关、定时和立即签到规则，并把新开关 `${<id>}` 同时加进「签到汇总」定时和「签到战报」两条规则的参数里（漏了的话汇总或战报会当它关着、不显示）；Cookie 抓取合集加抓取规则
-5. 改完 Loon 的签到合集或 Cookie 抓取合集，跑一次 `node tools/gen-platforms.js`，重新生成 Surge 两个模块和 Quantumult X 任务仓库，和插件一起提交（不要手改生成出来的文件）
+5. 改完 Loon 的签到合集或 Cookie 抓取合集，跑一次 `node tools/gen-platforms.js`，重新生成 Surge 两个模块和 Quantumult X 任务仓库，和插件一起提交（不要手改生成出来的文件）。新开关还要放一张 144×144 的图标到 `qx/icons/<开关名>.png`（QX 任务仓库显示不了更大的图），macOS 上：`curl -sL <图标地址> -o qx/icons/<开关名>.png && sips -z 144 144 qx/icons/<开关名>.png`；缺了生成脚本会报错
 
 ## 🏷️ 状态徽章约定
 
