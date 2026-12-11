@@ -165,7 +165,8 @@ function surgeCheckin() {
 
 function qxCheckin() {
   const task = scripts.filter((s) => s.kind === "cron" && toggleName[s.enable]).map((s) =>
-    `${s.cron} ${s.url}, tag=${s.tag}, img-url=${s.img_url}, enabled=true`);
+    // 图标地址去掉 refs/heads/：QX 任务仓库里 refs/heads 形式的图标不显示（12-11 用户反馈），换成 <分支>/ 形式
+    `${s.cron} ${s.url}, tag=${s.tag}, img-url=${s.img_url.replace("/refs/heads/", "/")}, enabled=true`);
   return JSON.stringify({
     name: checkin.meta.name,
     description: "paperclip 全部在用签到脚本的定时签到。按需添加任务，Cookie 先用对应脚本的方法抓取。",
