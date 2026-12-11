@@ -1,0 +1,11 @@
+{
+  "name": "图标测试（临时）",
+  "description": "QX 任务仓库图标排查用，测完删除",
+  "task": [
+    "0 6 * * * https://raw.githubusercontent.com/kayanouriko/quantumultx-skland-auto-sign/main/src/skland-auto-sign.js, tag=A 别人的原样, img-url=https://raw.githubusercontent.com/kayanouriko/quantumultx-skland-auto-sign/main/assets/gallery-icon.png, enabled=false",
+    "0 6 * * * https://raw.githubusercontent.com/kayanouriko/quantumultx-skland-auto-sign/main/src/skland-auto-sign.js, tag=B 别人的脚本配我们的大图标, img-url=https://raw.githubusercontent.com/MaYIHEI/pin/main/app/pan1.png, enabled=false",
+    "0 6 * * * https://raw.githubusercontent.com/kayanouriko/quantumultx-skland-auto-sign/main/src/skland-auto-sign.js, tag=C 别人的脚本配我们的108小图标, img-url=https://raw.githubusercontent.com/MaYIHEI/paperclip/testing/qx/icon-test/pan1-108.png, enabled=false",
+    "10 8 * * * https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/pan1/pan1.js, tag=D 我们的原样, img-url=https://raw.githubusercontent.com/MaYIHEI/pin/main/app/pan1.png, enabled=false",
+    "10 8 * * * https://raw.githubusercontent.com/MaYIHEI/paperclip/testing/app/pan1/pan1.js, tag=E 我们的脚本去掉refs配大图标, img-url=https://raw.githubusercontent.com/MaYIHEI/pin/main/app/pan1.png, enabled=false"
+  ]
+}
