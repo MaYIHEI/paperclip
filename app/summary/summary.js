@@ -35,7 +35,7 @@
 
 const $ = new Env("Paperclip 签到汇总");
 
-const SCRIPT_VERSION = "2026-12-11.r8"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r9"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // 本仓库脚本 [显示名, 状态 key]:登记索引里还没有它们时兜底;没装或从未运行的脚本没有记录,自动跳过
@@ -240,6 +240,7 @@ function reportPage(clear) {
         const acts = [];
         if (r.s !== "ok" && httpLink(reg.run) && /^http:\/\/1\.1\.1\.1\//.test(reg.run)) acts.push(`<button data-run="${esc(reg.run)}">立即签到</button>`);
         if (r.s !== "ok" && httpLink(reg.open)) acts.push(`<a href="${esc(reg.open)}">打开 App</a>`);
+        if (r.s !== "ok") acts.push(`<button data-copy="${esc([`${x.label} ${fmt(r.t)}`, r.msg, detail && detail.text].filter(Boolean).join("\n"))}">复制</button>`);
         return `<li><details><summary><span class="n">${esc(x.label)}${age ? `<small>${esc(age)}</small>` : ""}</span><span class="t">${esc(short)}</span></summary><dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>${full}${acts.length ? `<div class="acts">${acts.join("")}</div>` : ""}</details></li>`;
     };
     const sec = (title, items) => (items.length ? `<h2>${title}</h2><ul>${items.join("")}</ul>` : "");
@@ -258,7 +259,8 @@ function reportPage(clear) {
     if (res.unused) parts.push(`<details class="unused"><summary>未使用 ${res.unused} 个</summary><p>${esc(res.unusedNames.join("、"))}</p><p class="note">没抓过 Cookie 或没配账号的脚本。</p></details>`);
     if (!res.ok.length && !res.cookie.length && !res.fail.length) parts.push(`<p>签到脚本运行一次后会自动登记。</p>`);
     const css = `body{font:16px/1.45 -apple-system,sans-serif;margin:0;padding:20px 16px 48px;color:#1c1c1e;background:#f2f2f7}h1{font-size:28px;margin:0}h2{font-size:14px;color:#8e8e93;font-weight:600;margin:26px 6px 8px}.sub,.note{color:#8e8e93;margin:4px 2px 0;font-size:14px}ul{list-style:none;margin:0;padding:0;background:#fff;border-radius:12px;overflow:hidden}li{border-bottom:.5px solid #e5e5ea}li:last-child{border:0}summary{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}li summary::after{content:"›";color:#c7c7cc;font-size:20px;line-height:1;transition:transform .2s}li details[open] summary::after{transform:rotate(90deg)}.n{flex:none;white-space:nowrap;font-weight:500}.n small{display:block;font-size:12px;font-weight:400;color:#8e8e93}.row{display:flex;gap:12px;padding:12px 16px}.t{flex:1;min-width:0;text-align:right;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}details[open] .t{visibility:hidden}dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;padding:0 16px 12px;font-size:14px}dt{color:#8e8e93}dd{margin:0;word-break:break-all}.full{white-space:pre-wrap;word-break:break-all;font-size:14px;margin:0 16px 12px;padding:10px 12px;border-radius:10px;background:#f2f2f7}.when{color:#8e8e93;font-size:12px;margin:-6px 16px 12px}.acts{display:flex;gap:10px;padding:0 16px 14px}.acts a,.acts button{flex:1;font:inherit;font-size:15px;padding:9px;border-radius:10px;border:0;background:#e5e5ea;color:#007aff;text-align:center;text-decoration:none}.btn{display:block;text-align:center;margin:14px 0 4px;padding:14px;border-radius:12px;background:#ff3b30;color:#fff;text-decoration:none;font-weight:600}.done{background:#e8f8ec;color:#1b7a34;padding:12px 16px;border-radius:12px;margin-bottom:16px}.unused{margin-top:26px;color:#8e8e93}.unused summary{padding:0 6px;font-size:14px;font-weight:600}.unused p{margin:8px 6px 0;font-size:14px}@media(prefers-color-scheme:dark){body{color:#f2f2f7;background:#000}ul{background:#1c1c1e}li{border-color:#38383a}.acts a,.acts button{background:#2c2c2e;color:#0a84ff}.done{background:#0f3d1c;color:#7ee29a}.full{background:#2c2c2e}}`;
-    const js = `document.querySelectorAll("button[data-run]").forEach(b=>b.onclick=()=>{b.disabled=true;b.textContent="签到中…";fetch(b.dataset.run,{cache:"no-store"}).then(()=>location.replace(location.pathname)).catch(()=>{b.textContent="失败,稍后再试";b.disabled=false})})`;
+    // 页面是 http://1.1.1.1,不是安全上下文,没有 navigator.clipboard,复制只能用 execCommand
+    const js = `document.querySelectorAll("button[data-run]").forEach(b=>b.onclick=()=>{b.disabled=true;b.textContent="签到中…";fetch(b.dataset.run,{cache:"no-store"}).then(()=>location.replace(location.pathname)).catch(()=>{b.textContent="失败,稍后再试";b.disabled=false})});document.querySelectorAll("button[data-copy]").forEach(b=>b.onclick=()=>{const t=document.createElement("textarea");t.value=b.dataset.copy;t.readOnly=true;document.body.appendChild(t);t.select();t.setSelectionRange(0,t.value.length);const ok=document.execCommand("copy");t.remove();b.textContent=ok?"已复制":"复制失败";setTimeout(()=>b.textContent="复制",1500)})`;
     const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>签到战报</title><style>${css}</style></head><body>${parts.join("")}<script>${js}</script></body></html>`;
     $.log(`[report] 页面 ${unescape(encodeURIComponent(html)).length} 字节`);
     $.done({ response: { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }, body: html } });
