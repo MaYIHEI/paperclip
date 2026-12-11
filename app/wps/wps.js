@@ -1,26 +1,26 @@
 /**
  * WPS · 每日签到 + 福利中心(打卡/抽奖/会员试用申请/限量爆款领取)+ 小程序每日打卡,送积分与会员时长
  *
- * 抓取:打开「WPS」APP → 进任意活动页(任务中心/福利中心)→ 自动触发 page_info,抓 wps_sid
+ * 抓取:打开「WPS」APP → 进任意活动页(任务中心/福利中心)→ 自动触发 page_info,抓 wps_sid;多个账号切换登录后各抓一次
  * 签到:cron 10 点触发,抢完限量爆款顺手做签到等其余任务,逐个串行、动作间随机间隔(细节见 README)
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-10-28
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [MITM]
  * hostname = personal-act.wps.cn
  * [Script]
  * request if ${url} ~= /^https:\/\/personal-act\.wps\.cn\/activity-rubik\/activity\/page_info/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/wps/wps.cookie.js") with tag="WPS Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/wps.png"
- * cron "0 10 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/wps/wps.js") with tag="WPS签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/wps.png"
+ * cron "0 10 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/wps/wps.js") with tag="WPS签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/wps.png", timeout=300
  *
  * ===== Surge =====
  * [MITM]
  * hostname = personal-act.wps.cn
  * [Script]
  * WPS Cookie = type=http-request,pattern=^https:\/\/personal-act\.wps\.cn\/activity-rubik\/activity\/page_info,requires-body=false,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/wps/wps.cookie.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/wps.png
- * WPS签到 = type=cron,cronexp=0 10 * * *,timeout=120,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/wps/wps.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/wps.png
+ * WPS签到 = type=cron,cronexp=0 10 * * *,timeout=300,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/wps/wps.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/wps.png
  *
  * ===== Quantumult X =====
  * [MITM]
@@ -35,7 +35,7 @@
  *   script:
  *     - name: WPS签到
  *       cron: '0 10 * * *'
- *       timeout: 120
+ *       timeout: 300
  * http:
  *   mitm:
  *     - "personal-act.wps.cn"
@@ -53,13 +53,29 @@
 const $ = new Env("WPS");
 
 // 签到合集开启「统一通知」时不单独弹通知,结果由签到汇总统一发送
-$.merge = typeof $argument === "object" && !!$argument && $argument.merge === true;
-if ($.merge) $.msg = (...a) => console.log(a.filter((x) => typeof x === "string" && x).join("\n"));
+$.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument) : typeof $argument === "object" && !!$argument && $argument.merge === true; // Surge 传字符串,Loon 传对象
+// 签到明细:签到时把要弹的通知原文存进 wps_detail(一次运行弹多条就拼在一起),签到战报点开时显示;抓 Cookie 时不存;再跑只得到「今日已签」时战报仍显示上次的明细
+{
+    const post = $.msg.bind($), sent = [], run = Date.now(), capture = typeof $request !== "undefined" && !/^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
+    $.msg = (t = "", s = "", b = "", ...o) => {
+        if (!capture) {
+            sent.push([s, b].filter(Boolean).join("\n"));
+            const get = (k) => { try { return JSON.parse($.getdata(k) || "null"); } catch (e) { return null; } };
+            const old = get("wps_detail"), st = get("wps_status");
+            // 上一次运行的明细留作 prev:再跑一次只得到「今日已签」、状态保留了上次的奖励时,战报显示 prev
+            const prev = old && old.r !== run ? (st && st.t >= (old.r || 0) ? { t: old.t, r: old.r, text: old.text } : old.prev) : old && old.prev;
+            $.setdata(JSON.stringify({ t: Date.now(), r: run, text: sent.join("\n\n").slice(0, 4000), prev }), "wps_detail");
+        }
+        return $.merge ? console.log([t, s, b].filter((x) => typeof x === "string" && x).join("\n")) : post(t, s, b, ...o);
+    };
+}
 
-const SCRIPT_VERSION = "2026-10-28.r3"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r3"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
-const CK_KEY = "wps_sid";
+const CK_KEY = "wps_sid"; // 旧版单账号 / BoxJS 手填:下次运行时并入账号列表后清空
+const LIST_KEY = "wps_accounts"; // 账号列表 [{uid, sid}],按 uid 去重
+let curSid = ""; // 当前正在跑的账号
 
 // 任务开关:关闭才跳过(兼容字符串 "false"/"0" 与布尔 false,不同 BoxJS 存法都认);未设置=默认开启
 function taskOff(k) {
@@ -133,6 +149,7 @@ $.results = []; // 各任务结果汇总,最后一条通知
 // 清除 cookie 开关(BoxJS 写 wps_clear=true)
 if (JSON.parse($.getdata("wps_clear") || "false")) {
     $.setdata("", CK_KEY);
+    $.setdata("", LIST_KEY);
     $.setdata("false", "wps_clear");
     $.msg("WPS", "", "✅ Cookie 已清除，请重新抓取");
     $.done();
@@ -145,73 +162,149 @@ if (JSON.parse($.getdata("wps_clear") || "false")) {
 }
 
 async function main() {
-    const sid = $.getdata(CK_KEY);
-    if (!sid) {
+    const list = loadAccounts();
+    const legacy = $.getdata(CK_KEY) || "";
+    // 旧版单账号 / BoxJS 手填的 wps_sid:已在列表里就直接清掉,否则这次当作一个账号跑,登录有效后并入列表
+    if (legacy && list.some((a) => a.sid === legacy)) $.setdata("", CK_KEY);
+    const accs = list.map((a) => ({ uid: a.uid, sid: a.sid }));
+    if (legacy && !list.some((a) => a.sid === legacy)) accs.push({ uid: "", sid: legacy, legacy: true });
+    if (!accs.length) {
         saveStatus("none", "未抓取 Cookie");
         $.msg("WPS", "🚫 缺少 Cookie", "请先开启 cookie 抓取脚本,打开 WPS APP 进任意活动页停留 1 秒");
         return;
     }
+    const multi = accs.length > 1;
+    $.log(`[INFO] 共 ${accs.length} 个账号`);
 
-    // 动态取 user_id(签到加密需要,不写进脚本)+ 顺带校验登录态。
-    // 关键:区分「网络超时(reject)」与「服务端明确返回非 ok(真失效)」——
-    // 整点 cron 易撞网络抖动,网络错误重试一次自愈,绝不能误报成 cookie 失效让用户白重抓。
-    let uid, lastErr;
-    for (let attempt = 0; attempt < 2 && !uid; attempt++) {
+    // 任务清单:每项可在 BoxJS 单独开关(默认开;关闭则整项跳过,连同它的随机间隔)。
+    // 10 点 cron 触发,逐个串行、动作间随机间隔(模拟真人,避风控)。
+    // 顺序讲究(两端时间需求相反):
+    //   ① 限量爆款放最前——库存少,10:00 窗口一开就得抢,晚了没了,绝不能让它等;多账号时先挨个号抢完爆款,再做其余任务;
+    //   ② 小程序打卡放最后——它走 personal-bus 域,整点 10:00:00 有后端尖峰偶发
+    //      invalid connection,排最后离尖峰最远(被前面任务自然往后挪几十秒),再叠加它
+    //      自带的「开头随机错峰 + 4 次退避重试」兜底(即便单独开它也靠这两层扛尖峰)。
+    const tasks = [
+        ["wps_task_trial", () => taskTrial()],
+        ["wps_task_signin", (a) => taskSignIn(a.uid)],
+        ["wps_task_fragment", () => taskFragment()],
+        ["wps_task_lottery", () => taskLottery()],
+        ["wps_task_clockin", () => taskClockIn()],
+    ];
+    // 打印每个开关实际读到的原始值(排查 BoxJS 是否生效:null=未设置默认开)
+    $.log(`[INFO] 任务开关 ${["wps_task_hot", ...tasks.map(([k]) => k)].map((k) => `${k.slice(9)}=${JSON.stringify($.getdata(k))}`).join(" ")}`);
+
+    // 切到某个账号:后续请求和任务结果都记在它名下
+    const use = (a) => { curSid = a.sid; $.results = a.results; };
+    // 第一轮:每个号校验登录 + 抢限量爆款
+    for (const a of accs) {
+        a.results = [];
+        a.ran = 0;
+        use(a);
+        a.state = await login(a);
+        a.label = a.uid ? `账号 ${maskUid(a.uid)}` : `账号 ${accs.indexOf(a) + 1}`;
+        if (a.state === "ok" && !taskOff("wps_task_hot")) { await taskHot(); a.ran++; }
+    }
+    if (!multi && accs[0].state === "ok") saveStatus("ok", "登录态有效");
+    // 第二轮:每个号做其余任务;一个号出错只记在它自己名下,不影响其他号
+    for (const a of accs) {
+        if (a.state !== "ok") continue;
+        use(a);
+        for (const [key, run] of tasks) {
+            if (taskOff(key)) continue;                      // BoxJS 关闭该任务 → 跳过
+            if (a.ran++ > 0) await sleep(jitter(ACTION_GAP)); // 任务间随机间隔避风控
+            await run(a); // 各任务自己兜住异常,只记在当前账号名下
+        }
+        if (!a.ran) $.results.push("ℹ️ 所有任务均已关闭(插件设置或 BoxJS)");
+    }
+    saveAccounts(list, accs);
+
+    // 通知:结论 + 每个任务一行(多账号每个号一段);摘要:拿到的奖励(「任务 奖励」)+ 最后点名没完成的任务,各任务明细在通知和签到战报里
+    const item = (r) => { const [tag, ...rest] = r.replace(/^\S+\s*/, "").split(":"); return { tag, text: rest.join(":") }; };
+    for (const a of accs) {
+        if (a.state !== "ok") continue;
+        a.got = a.results.filter((r) => /^✅/.test(r)).map(item).map((x) => ({ tag: x.tag, prize: (x.text.match(/^成功\s*(.+)$/) || [])[1] })).filter((x) => x.prize && !/^[(（]/.test(x.prize)); // 「(新序列)」这类括号说明不算奖励
+        a.bad = a.results.filter((r) => /^(⚠️|❌)/.test(r)).map((r) => item(r).tag);
+    }
+
+    if (!multi) {
+        const a = accs[0];
+        if (a.state === "cookie") {
+            saveStatus("cookie", "wps_sid 已过期");
+            $.msg("WPS", "🚫 登录态失效", "wps_sid 已过期,请重新抓取(打开 WPS 进活动页)");
+        } else if (a.state === "net") {
+            saveStatus("fail", "网络异常,未能校验登录态");
+            $.msg("WPS", "⚠️ 网络异常", "islogin 请求超时(非 Cookie 失效),稍后会自动重试或手动运行一次");
+        } else {
+            $.msg("WPS", a.bad.length ? `⚠️ ${a.bad.length} 项没完成` : "✅ 全部完成", a.results.join("\n")); // $.msg 已把汇总打到日志,不再重复 $.log
+            saveStatus("ok", [...a.got.map((x) => `${x.tag} ${x.prize}`), a.bad.length && `没完成:${a.bad.join("、")}`].filter(Boolean).join(" · ") || "任务已完成");
+        }
+        return;
+    }
+
+    const ok = accs.filter((a) => a.state === "ok"), cookie = accs.filter((a) => a.state === "cookie"), net = accs.filter((a) => a.state === "net");
+    const line = [ok.length && `✅ ${ok.length}`, cookie.length && `🚫 ${cookie.length} 需重抓`, net.length && `⚠️ ${net.length} 网络异常`].filter(Boolean).join(" · ");
+    const body = accs.map((a) => [`👤 ${a.label}`, ...(a.state === "cookie" ? ["🚫 wps_sid 已过期,请重新抓取(登录这个账号后进活动页)"]
+        : a.state === "net" ? ["⚠️ 网络异常,未能校验登录态(非 Cookie 失效)"] : a.results)].join("\n")).join("\n\n");
+    const notDone = ok.filter((a) => a.bad.length).length;
+    $.msg("WPS", `${accs.length} 个账号:${line}${notDone ? ` · ${notDone} 个有任务没完成` : ""}`, body);
+    saveStatus(cookie.length ? "cookie" : net.length ? "fail" : "ok", `${accs.length} 个账号:${line}`);
+}
+
+// 校验登录态并取 user_id(签到加密需要,不写进脚本)。返回 ok / cookie(服务端明确失效)/ net(网络问题)。
+// 关键:区分「网络超时(reject)」与「服务端明确返回非 ok(真失效)」——
+// 整点 cron 易撞网络抖动,网络错误重试一次自愈,绝不能误报成 cookie 失效让用户白重抓。
+async function login(a) {
+    let lastErr;
+    for (let attempt = 0; attempt < 2; attempt++) {
         if (attempt > 0) await sleep(3000);
         try {
             const r = await httpReq("GET", ISLOGIN);
             const j = JSON.parse(r.body);
             if (j.result !== "ok" || !j.userid) {
                 // 服务端明确判失效 = 真·登录态失效,不重试
-                saveStatus("cookie", "wps_sid 已过期");
-                $.msg("WPS", "🚫 登录态失效", "wps_sid 已过期,请重新抓取(打开 WPS 进活动页)");
                 $.log(`[ERROR] islogin 非 ok: ${r.body.slice(0, 200)}`);
-                return;
+                return "cookie";
             }
-            uid = j.userid;
-            $.log(`[INFO] user_id 已获取(${String(uid).slice(0, 3)}***)`);
-            saveStatus("ok", "登录态有效");
+            a.uid = String(j.userid);
+            $.log(`[INFO] user_id 已获取(${maskUid(a.uid)})`);
+            return "ok";
         } catch (e) {
             lastErr = e; // 网络超时 / 连接失败 / 响应非 JSON → 值得重试
             $.log(`[WARN] islogin 网络错误(${attempt + 1}/2): ${e}`);
         }
     }
-    if (!uid) {
-        // 重试后仍失败:是网络问题,不是 Cookie 失效——别误导用户去重抓
-        saveStatus("fail", "网络异常,未能校验登录态");
-        $.msg("WPS", "⚠️ 网络异常", "islogin 请求超时(非 Cookie 失效),稍后会自动重试或手动运行一次");
-        $.log(`[ERROR] islogin 重试后仍失败: ${lastErr}`);
-        return;
+    // 重试后仍失败:是网络问题,不是 Cookie 失效——别误导用户去重抓
+    $.log(`[ERROR] islogin 重试后仍失败: ${lastErr}`);
+    return "net";
+}
+
+function loadAccounts() {
+    try {
+        const v = JSON.parse($.getdata(LIST_KEY) || "[]");
+        return Array.isArray(v) ? v.filter((a) => a && a.sid) : [];
+    } catch (e) { return []; }
+}
+
+// 旧版 wps_sid 登录有效 → 按 uid 并入列表(同号覆盖)并清空;已失效且列表里已有别的号 → 直接丢掉;网络异常 → 留着下次再并
+function saveAccounts(list, accs) {
+    const legacy = accs.find((a) => a.legacy);
+    if (!legacy) return;
+    if (legacy.state === "ok") {
+        const i = list.findIndex((a) => a.uid === legacy.uid);
+        if (i >= 0) list[i] = { uid: legacy.uid, sid: legacy.sid };
+        else list.push({ uid: legacy.uid, sid: legacy.sid });
+        $.setdata(JSON.stringify(list), LIST_KEY);
+        $.setdata("", CK_KEY);
+        $.log(`[INFO] 旧 Cookie 已并入账号列表,共 ${list.length} 个账号`);
+    } else if (legacy.state === "cookie" && list.length) {
+        $.setdata("", CK_KEY);
+        $.log("[INFO] 旧 Cookie 已失效,列表里已有账号,已清掉旧 Cookie");
     }
+}
 
-    // 任务清单:每项可在 BoxJS 单独开关(默认开;关闭则整项跳过,连同它的随机间隔)。
-    // 10 点 cron 触发,逐个串行、动作间随机间隔(模拟真人,避风控)。
-    // 顺序讲究(两端时间需求相反):
-    //   ① 限量爆款放最前——库存少,10:00 窗口一开就得抢,晚了没了,绝不能让它等;
-    //   ② 小程序打卡放最后——它走 personal-bus 域,整点 10:00:00 有后端尖峰偶发
-    //      invalid connection,排最后离尖峰最远(被前面任务自然往后挪几十秒),再叠加它
-    //      自带的「开头随机错峰 + 4 次退避重试」兜底(即便单独开它也靠这两层扛尖峰)。
-    const tasks = [
-        ["wps_task_hot", () => taskHot()],
-        ["wps_task_trial", () => taskTrial()],
-        ["wps_task_signin", () => taskSignIn(uid)],
-        ["wps_task_fragment", () => taskFragment()],
-        ["wps_task_lottery", () => taskLottery()],
-        ["wps_task_clockin", () => taskClockIn()],
-    ];
-    // 打印每个开关实际读到的原始值(排查 BoxJS 是否生效:null=未设置默认开)
-    $.log(`[INFO] 任务开关 ${tasks.map(([k]) => `${k.slice(9)}=${JSON.stringify($.getdata(k))}`).join(" ")}`);
-
-    let ran = 0;
-    for (const [key, run] of tasks) {
-        if (taskOff(key)) continue;                    // BoxJS 关闭该任务 → 跳过
-        if (ran++ > 0) await sleep(jitter(ACTION_GAP)); // 任务间随机间隔避风控
-        await run();
-    }
-    if (!ran) $.results.push("ℹ️ 所有任务均已关闭(插件设置或 BoxJS)");
-
-    $.msg("WPS 任务汇总", "", $.results.join("\n")); // $.msg 已把汇总打到日志,不再重复 $.log
-    saveStatus("ok", $.results.map((r) => r.replace(/^\S+\s*/, "")).join(" · ")); // 汇总里显示各任务结果
+function maskUid(uid) {
+    uid = String(uid);
+    return uid.length > 5 ? uid.slice(0, 3) + "***" + uid.slice(-2) : uid.slice(0, 1) + "***";
 }
 
 // ============ 任务:每日签到(请求体加密)============
@@ -582,7 +675,7 @@ async function taskTrial() {
 async function taskClockIn() {
     const tag = "小程序打卡";
     try {
-        const sid = $.getdata(CK_KEY);
+        const sid = curSid;
 
         // 整点 cron 可能精确撞上 10:00:00 的后端尖峰(尤其只单独开这一项时)→ 先错峰几秒再打首个请求
         await sleep(jitter([3, 10]));
@@ -705,7 +798,7 @@ function canonicalJSON(obj) {
 // ============ HTTP(携带 wps_sid;签到带 token 头)============
 
 function httpReq(method, url, { body, token } = {}) {
-    const sid = $.getdata(CK_KEY);
+    const sid = curSid;
     const headers = {
         "User-Agent": UA,
         "Cookie": `wps_sid=${sid}; wps_sids=${sid}`,

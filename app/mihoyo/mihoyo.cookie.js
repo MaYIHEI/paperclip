@@ -6,7 +6,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-07-27
+ * @Updated: 2026-12-11
  */
 
 const $ = new Env("米游社 [Cookie]");
@@ -76,7 +76,9 @@ const KEY_WEB_HEADERS     = 'mhy_web_headers';
                 $.log(`[WARN] Set-Cookie 缺字段,只拿到 ${parts.length}/${want.length},跳过(进游戏签到页等几秒再试)`);
                 $.done(); return;
             }
+            const ckChanged = ((($.getdata(KEY_WEB_COOKIE) || '').match(/cookie_token_v2=([^;]+)/) || [])[1]) !== (parts.join('; ').match(/cookie_token_v2=([^;]+)/) || [])[1];
             $.setdata(parts.join('; '), KEY_WEB_COOKIE);
+            if (ckChanged) $.setdata(String(Date.now()), 'mihoyo_ck'); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
             $.setdata(JSON.stringify(headers), KEY_WEB_HEADERS);  // header 模板(DS / x-rpc-* / UA)仍从请求头取
             $.setdata('', 'mihoyo_status'); // 新 Cookie 待签到验证,先撤掉旧的体检结果
             $.log(`[INFO] web cookie 已存: ${parts.length}字段 headers ${Object.keys(headers).length}个`);

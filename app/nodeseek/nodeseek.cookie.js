@@ -5,7 +5,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-10-16
+ * @Updated: 2026-12-11
  */
 
 const $ = new Env("NodeSeek [Cookie]");
@@ -34,6 +34,7 @@ const UA_KEY = "nodeseek_ua";
     }
 
     $.setdata("", "nodeseek_status"); // 新 Cookie 待签到验证,先撤掉旧的体检结果
+    $.setdata(String(Date.now()), "nodeseek_ck"); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
     $.msg("NodeSeek", "✅ NodeSeek Cookie 获取成功", "");
     $.done();
 })();

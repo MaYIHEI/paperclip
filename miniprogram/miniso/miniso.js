@@ -6,7 +6,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-10-28
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [MITM]
@@ -53,10 +53,24 @@
 const $ = new Env('名创优品');
 
 // 签到合集开启「统一通知」时不单独弹通知,结果由签到汇总统一发送
-$.merge = typeof $argument === "object" && !!$argument && $argument.merge === true;
-if ($.merge) $.msg = (...a) => console.log(a.filter((x) => typeof x === "string" && x).join("\n"));
+$.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument) : typeof $argument === "object" && !!$argument && $argument.merge === true; // Surge 传字符串,Loon 传对象
+// 签到明细:签到时把要弹的通知原文存进 miniso_detail(一次运行弹多条就拼在一起),签到战报点开时显示;抓 Cookie 时不存;再跑只得到「今日已签」时战报仍显示上次的明细
+{
+    const post = $.msg.bind($), sent = [], run = Date.now(), capture = typeof $request !== "undefined" && !/^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
+    $.msg = (t = "", s = "", b = "", ...o) => {
+        if (!capture) {
+            sent.push([s, b].filter(Boolean).join("\n"));
+            const get = (k) => { try { return JSON.parse($.getdata(k) || "null"); } catch (e) { return null; } };
+            const old = get("miniso_detail"), st = get("miniso_status");
+            // 上一次运行的明细留作 prev:再跑一次只得到「今日已签」、状态保留了上次的奖励时,战报显示 prev
+            const prev = old && old.r !== run ? (st && st.t >= (old.r || 0) ? { t: old.t, r: old.r, text: old.text } : old.prev) : old && old.prev;
+            $.setdata(JSON.stringify({ t: Date.now(), r: run, text: sent.join("\n\n").slice(0, 4000), prev }), "miniso_detail");
+        }
+        return $.merge ? console.log([t, s, b].filter((x) => typeof x === "string" && x).join("\n")) : post(t, s, b, ...o);
+    };
+}
 
-const SCRIPT_VERSION = "2026-10-28.r5"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_NAME = 'miniso_data';
@@ -416,7 +430,9 @@ function getCookie() {
         }
 
         const newData = { openid, unionid, uid, skey, weappcode, appcode };
+        const ckChanged = (($.getjson(CK_NAME, {}) || {}).skey) !== skey;
         $.setjson(newData, CK_NAME);
+        if (ckChanged) $.setdata(String(Date.now()), 'miniso_ck'); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
         $.setdata('', 'miniso_status'); // 新 Cookie 待签到验证,先撤掉旧的体检结果
 
         const phone = (parseJWT(skey) || {}).PHONE || '';

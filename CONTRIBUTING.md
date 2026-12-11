@@ -250,15 +250,22 @@ $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 ### 详细内容自动同步到战报
 
-把「统一通知」那一行换成下面这段（`<id>` 换成脚本 id），脚本每次签到弹的通知会自动存一份给战报，不用另外写；抓 Cookie 时不存：
+把「统一通知」那一行换成下面这段（`<id>` 换成脚本 id），脚本每次签到弹的通知会自动存一份给战报，不用另外写；抓 Cookie 时不存。同一天再跑只得到「今日已签」时（`saveStatus` 用 `keepReward` 保留了上次的奖励），战报也继续显示上次那份明细：
 
 ```js
 $.merge = typeof $argument === "object" && !!$argument && $argument.merge === true;
-// 签到明细:签到时把要弹的通知原文存进 <id>_detail,签到战报点开时显示;抓 Cookie 时不存
+// 签到明细:签到时把要弹的通知原文存进 <id>_detail(一次运行弹多条就拼在一起),签到战报点开时显示;抓 Cookie 时不存;再跑只得到「今日已签」时战报仍显示上次的明细
 {
-    const post = $.msg.bind($), capture = typeof $request !== "undefined" && !/^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
+    const post = $.msg.bind($), sent = [], run = Date.now(), capture = typeof $request !== "undefined" && !/^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
     $.msg = (t = "", s = "", b = "", ...o) => {
-        if (!capture) $.setdata(JSON.stringify({ t: Date.now(), text: [s, b].filter(Boolean).join("\n").slice(0, 4000) }), "<id>_detail");
+        if (!capture) {
+            sent.push([s, b].filter(Boolean).join("\n"));
+            const get = (k) => { try { return JSON.parse($.getdata(k) || "null"); } catch (e) { return null; } };
+            const old = get("<id>_detail"), st = get("<id>_status");
+            // 上一次运行的明细留作 prev:再跑一次只得到「今日已签」、状态保留了上次的奖励时,战报显示 prev
+            const prev = old && old.r !== run ? (st && st.t >= (old.r || 0) ? { t: old.t, r: old.r, text: old.text } : old.prev) : old && old.prev;
+            $.setdata(JSON.stringify({ t: Date.now(), r: run, text: sent.join("\n\n").slice(0, 4000), prev }), "<id>_detail");
+        }
         return $.merge ? console.log([t, s, b].filter((x) => typeof x === "string" && x).join("\n")) : post(t, s, b, ...o);
     };
 }
@@ -266,10 +273,11 @@ $.merge = typeof $argument === "object" && !!$argument && $argument.merge === tr
 
 ### 新签到脚本接入清单
 
-1. 签到结束用 `checkinReport` 写状态（`s` / `msg` / `asset`，能算出来再写 `exp`），登记里带 `run`（立即签到地址）和 `open`（打开 App）
+1. 签到结束用 `checkinReport` 写状态（`s` / `msg` / `asset`，能算出来再写 `exp`），登记里带 `run`（立即签到地址）和 `open`（打开 App）；抓取存 Cookie 时，Cookie 和已存的不一样就写 `<id>_ck`（抓取时间，战报显示 Cookie 已用几天）
 2. 「统一通知」那一行用上面的片段
 3. `app/summary/summary.js`：`SCRIPTS` 加 `[显示名, "<id>_status"]`；`COOKIE_KEYS` 加这个脚本「清除 Cookie」时会删的键（靠账号密码登录的不加）
 4. 签到合集插件加开关、定时和立即签到规则，并把新开关 `${<id>}` 同时加进「签到汇总」定时和「签到战报」两条规则的参数里（漏了的话汇总或战报会当它关着、不显示）；Cookie 抓取合集加抓取规则
+5. 改完 Loon 的签到合集或 Cookie 抓取合集，跑一次 `node tools/gen-platforms.js`，重新生成 Surge 两个模块和 Quantumult X 任务仓库，和插件一起提交（不要手改生成出来的文件）
 
 ## 🏷️ 状态徽章约定
 

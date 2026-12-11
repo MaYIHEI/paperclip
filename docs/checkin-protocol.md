@@ -24,6 +24,8 @@
 | `author` | 否 | 作者 |
 
 - 每次运行**整条覆盖**，只保留最近一次。
+- 可选：另存一个 `<脚本 id>_detail`，值是 `{"t": 毫秒时间戳, "r": 本次运行开始时间, "text": "完整签到内容", "prev": {上一次运行的同样结构}}`，通常就是脚本单独运行时通知的标题和正文。签到汇总的战报页展开时显示它；没有就只显示 `msg`。抓 Cookie 时不要写。`r` 和 `prev` 可选：状态记录的 `t` 早于 `r`（这次运行没有更新状态，比如只得到「今日已签」、保留了上次的奖励）时，战报显示 `prev`。
+- 可选：另存一个 `<脚本 id>_ck`，值是抓到 Cookie 的毫秒时间戳（字符串）。抓取脚本存 Cookie 时，**Cookie 和已存的不一样**才写，一样就不动；签到脚本自己续期写回的不算。读取方据此显示「Cookie 已用 N 天」，失效时就知道它撑了多久。没有这个 key 就不显示。
 - 读取方遇到没有 `v` 的旧记录（`{s,t,msg}`）按 v1 处理。
 - 想让读取方暂时不显示某条结果（例如刚抓到新 Cookie、还没签到验证），把 key 写成空字符串即可。
 
@@ -79,6 +81,12 @@ checkinReport("foo_status", { s: "ok", msg: "签到成功 +5 积分", asset: "�
 checkinReport("foo_status", { s: "cookie", msg: "登录已过期" }, INFO);
 checkinReport("foo_status", { s: "fail", msg: "网络错误" }, INFO);
 checkinReport("foo_status", { s: "none", msg: "未抓取 Cookie" }, INFO);
+```
+
+抓取脚本写 `<脚本 id>_ck` 的示例（`old` 是存之前读出的旧 Cookie，`now` 是这次要存的）：
+
+```js
+if (now !== old) $.setdata(String(Date.now()), "foo_ck"); // Cookie 变了才记抓取时间
 ```
 
 ## 4. 立即签到入口（可选，Loon）
@@ -140,7 +148,7 @@ request if ${url} ~= /^http:\/\/1\.1\.1\.1\/checkin\/all(\?|$)/i then script("<�
 1. 读 `checkin_registry`，得到所有登记过的 key；
 2. 逐个读 key，解析 JSON，空值或解析失败视为没有记录；
 3. 用 `t` 判断是不是今天的结果，非今天的建议标上日期；
-4. 有 `exp` 时可以提示凭证快过期；有 `run` 时可以提供「立即签到」按钮，请求后用返回的 JSON 直接刷新；有 `open` 时可以提供「打开 App」按钮。
+4. 有 `exp` 时可以提示凭证快过期；有 `<脚本 id>_ck` 时可以显示 Cookie 已用几天；有 `run` 时可以提供「立即签到」按钮，请求后用返回的 JSON 直接刷新；有 `open` 时可以提供「打开 App」按钮。
 
 用 Loon 时也可以直接请求第 5 节的数据地址，一次拿全。
 
@@ -202,6 +210,7 @@ request if ${url} ~= /^http:\/\/1\.1\.1\.1\/checkin\/all(\?|$)/i then script("<�
 | 一点万象 `newmixc` | `https://apps.apple.com/app/id1142151719` | App Store「一点万象」，com.crland.newMixc |
 | 追觅 `dreame` | `https://apps.apple.com/app/id1564419343` | App Store「DREAME」（追觅生活），com.dreame.smarthome；脚本基于其 2.x 版本 |
 | 徕芬 `laifen` | `https://apps.apple.com/app/id6463205325` | App Store「徕芬」，开发商 Shenzhen Shuye，和脚本的 shuye.com 接口一致 |
+| 顺丰速运 `sfexpress` | `https://apps.apple.com/app/id899529698` | App Store「顺丰速运」，com.sf-express.waybillcn |
 | 小米抽奖 `milottery` | `https://apps.apple.com/app/id1024958046` | 活动在小米商城 App 里，App Store「小米商城」，com.xiaomi.mishop |
 | 小米商城 `mishop` | `https://apps.apple.com/app/id1024958046` | 同上 |
 | 万达电影 `wanda` | `https://apps.apple.com/app/id517644732` | App Store「万达影城」，com.wandafilm.appname，和脚本的 wandafilm.com 接口一致 |

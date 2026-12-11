@@ -18,6 +18,20 @@ const $ = new Env("惠省 [Cookie]");
 
 const KEY_HEADERS = 'huisheng_headers';
 const KEY_LIST_BODY = 'huisheng_list_body';
+const KEY_A3 = 'huisheng_a3';
+const KEY_A6 = 'huisheng_a6';
+
+// 从请求的 mtgsig 里抠出设备级固定字段 a3(设备指纹 id) 和 a6(设备指纹密文),
+// 签到时由本地签名器复用它们现算新的 mtgsig
+function pickFinger(headers) {
+    const k = Object.keys(headers || {}).find(x => x.toLowerCase() === 'mtgsig');
+    if (!k) return null;
+    try {
+        const sig = JSON.parse(headers[k]);
+        if (sig && sig.a3 && sig.a6) return { a3: String(sig.a3), a6: String(sig.a6) };
+    } catch (e) {}
+    return null;
+}
 
 (function main() {
     if (!$request) { $.log('[ERROR] 仅作为 http-request 重写脚本运行'); $.done(); return; }
@@ -32,15 +46,22 @@ const KEY_LIST_BODY = 'huisheng_list_body';
         let okB = true;
         if (body && body.length > 10) okB = $.setdata(body, KEY_LIST_BODY);
 
+        // 抓设备指纹 a3/a6(签到现算 mtgsig 要用)
+        const fp = pickFinger(headers);
+        if (fp) { $.setdata(fp.a3, KEY_A3); $.setdata(fp.a6, KEY_A6); }
+
         // 读回校验
         const verifyH = ($.getdata(KEY_HEADERS) || '').length;
         const verifyB = ($.getdata(KEY_LIST_BODY) || '').length;
+        const verifyF = (($.getdata(KEY_A3) || '').length > 0) && (($.getdata(KEY_A6) || '').length > 0);
 
-        $.log(`[OK] headers ${Object.keys(headers).length} 个,body ${body.length} 字符;写入返回 H=${okH} B=${okB};读回验证 H=${verifyH} B=${verifyB}`);
+        $.log(`[OK] headers ${Object.keys(headers).length} 个,body ${body.length} 字符;写入返回 H=${okH} B=${okB};读回验证 H=${verifyH} B=${verifyB} 指纹=${verifyF}`);
 
-        if (verifyH > 0 && verifyB > 0) {
+        if (verifyH > 0 && verifyB > 0 && verifyF) {
             $.setdata('', 'huisheng_status'); // 新 Cookie 待签到验证,先撤掉旧的体检结果
             $.msg('惠省', '✅ 惠省 Cookie 获取成功', `headers ${verifyH} 字符 / body ${verifyB} 字符\n可关闭本脚本,主脚本可跑`);
+        } else if (verifyH > 0 && verifyB > 0 && !verifyF) {
+            $.msg('惠省', '⚠️ 缺少设备指纹', '没抓到 mtgsig 里的 a3/a6,请在小程序首页下拉刷新一次再抓');
         } else {
             $.msg('惠省', '⚠️ 写入异常', `存储读回为空 (H=${verifyH} B=${verifyB})\n检查 Loon 持久化存储权限`);
         }

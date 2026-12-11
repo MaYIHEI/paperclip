@@ -27,9 +27,10 @@ WPS Office 每日签到 + 福利中心多项任务,送 WPS 积分与超级会员
 1. 按下方对应平台配置,开启重写脚本 + cron
 2. 打开「WPS」APP → 进任意活动页(任务中心 / 福利中心「天天领福利」)停留 1 秒
 3. 收到 `✅ WPS Cookie 获取成功` 通知即抓取成功
-4. cron 每天 **10:00** 触发(活动均 10 点开抢):先抢限量爆款,顺手把签到等其余任务做了
+4. **多账号**:在 WPS APP 里退出、登录另一个账号,再进一次活动页,通知显示「(新增)」即加上;同一账号重新登录后再抓会覆盖原来那条。每个账号的任务都会做,通知里每个账号一段
+5. cron 每天 **10:00** 触发(活动均 10 点开抢):先抢限量爆款,顺手把签到等其余任务做了
 
-> 青龙:在环境变量设 `wps_sid`(值为抓到的 wps_sid),直接拉 `wps.js` 跑。
+> 青龙:在环境变量设 `wps_sid`(值为抓到的 wps_sid),直接拉 `wps.js` 跑(单账号)。
 
 ## BoxJS 单独开关(可自定义)
 
@@ -46,13 +47,13 @@ WPS Office 每日签到 + 福利中心多项任务,送 WPS 积分与超级会员
 
 > 不用 BoxJS 的(青龙等):不设这些键即全部开启;要关某项就把对应键值设为 `false`。
 
-面板还含:`wps_sid`(Cookie,可手填)、`清除 Cookie`、`调试模式`(开启打印各任务接口原始响应,排错用)。
+面板还含:`wps_accounts`(已保存的账号列表)、`wps_sid`(手填一个 Cookie,下次运行自动加进账号列表)、`清除 Cookie`(清空全部账号)、`调试模式`(开启打印各任务接口原始响应,排错用)。
 
 ## 执行节奏 + 反风控
 
-- **10 点触发,一口气做完**:抢完限量爆款后顺手做签到/打卡/抽奖/试用,模拟真人操作,不空等。
+- **10 点触发,一口气做完**:抢完限量爆款后顺手做签到/打卡/抽奖/试用,模拟真人操作,不空等;多账号时先每个账号抢完限量爆款,再挨个账号做其余任务。
 - 任务**逐个串行,动作之间随机间隔几秒、各不相等**,绝不并发,尽量避开风控。
-- `wps_clear` 写 `true` 可清除已存 Cookie(下次运行生效)。
+- `wps_clear` 写 `true` 可清除全部已存账号(下次运行生效)。
 
 ## Loon
 
@@ -63,7 +64,7 @@ hostname = personal-act.wps.cn
 [Script]
 request if ${url} ~= /^https:\/\/personal-act\.wps\.cn\/activity-rubik\/activity\/page_info/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/wps/wps.cookie.js") with tag="WPS Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/wps.png"
 
-cron "0 10 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/wps/wps.js") with tag="WPS签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/wps.png"
+cron "0 10 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/wps/wps.js") with tag="WPS签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/wps.png", timeout=300
 ```
 
 ## Surge
@@ -75,7 +76,7 @@ hostname = personal-act.wps.cn
 [Script]
 WPS Cookie = type=http-request,pattern=^https:\/\/personal-act\.wps\.cn\/activity-rubik\/activity\/page_info,requires-body=false,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/wps/wps.cookie.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/wps.png
 
-WPS签到 = type=cron,cronexp=0 10 * * *,timeout=120,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/wps/wps.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/wps.png
+WPS签到 = type=cron,cronexp=0 10 * * *,timeout=300,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/wps/wps.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/wps.png
 ```
 
 ## Quantumult X
@@ -98,7 +99,7 @@ cron:
   script:
     - name: WPS签到
       cron: '0 10 * * *'
-      timeout: 120
+      timeout: 300
 
 http:
   mitm:
@@ -134,6 +135,11 @@ script-providers:
 | 2026-10-15 | 记录每次签到结果,可用「[Cookie 体检](../summary/)」一条通知查看是否需要重新抓取 |
 | 2026-10-27 | 签到结果按签到状态协议 v1 记录,并登记到公共索引,供签到汇总和桌面小组件读取 |
 | 2026-10-28 | 当天重复运行时,保留早上的奖励记录并补上本次查到的资产等信息 |
+| 2026-12-06 | 签到结果的完整内容会同步到签到战报，在战报页点开这一行就能看到 |
+| 2026-12-06 | 通知改成「结论 + 每个任务一行」；汇总里列出拿到的奖励，最后点名没完成的任务 |
+| 2026-12-07 | 一次运行弹多条通知时，签到战报里能看到全部内容 |
+| 2026-12-10 | 支持多账号:切换账号各抓一次,每个账号分别签到,通知每个账号一段;原来抓过的账号自动保留,不用重抓 |
+| 2026-12-11 | 抓到新 Cookie 时记下抓取时间，签到战报里显示 Cookie 已用几天、失效时用了几天（多账号时按最近一次抓到新 Cookie 算） |
 
 ## 已知限制
 

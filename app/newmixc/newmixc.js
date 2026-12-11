@@ -1,12 +1,12 @@
 /**
  * 一点万象 · 华润万象生活「一点万象」APP 每日签到,覆盖万象汇/万象城/万象天地等华润商场
  *
- * 抓取:打开「一点万象」APP → 任意页停留 1 秒(自动触发 getPersonalData),抓 cookie
+ * 抓取:打开「一点万象」APP → 任意页停留 1 秒(自动触发 getPersonalData),抓 cookie;多个账号在 APP 里切换登录后各抓一次
  * 签到:cron 定时自动签到
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-10-28
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [MITM]
@@ -53,20 +53,35 @@
 const $ = new Env("一点万象");
 
 // 签到合集开启「统一通知」时不单独弹通知,结果由签到汇总统一发送
-$.merge = typeof $argument === "object" && !!$argument && $argument.merge === true;
-if ($.merge) $.msg = (...a) => console.log(a.filter((x) => typeof x === "string" && x).join("\n"));
+$.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument) : typeof $argument === "object" && !!$argument && $argument.merge === true; // Surge 传字符串,Loon 传对象
+// 签到明细:签到时把要弹的通知原文存进 newmixc_detail(一次运行弹多条就拼在一起),签到战报点开时显示;抓 Cookie 时不存;再跑只得到「今日已签」时战报仍显示上次的明细
+{
+    const post = $.msg.bind($), sent = [], run = Date.now(), capture = typeof $request !== "undefined" && !/^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
+    $.msg = (t = "", s = "", b = "", ...o) => {
+        if (!capture) {
+            sent.push([s, b].filter(Boolean).join("\n"));
+            const get = (k) => { try { return JSON.parse($.getdata(k) || "null"); } catch (e) { return null; } };
+            const old = get("newmixc_detail"), st = get("newmixc_status");
+            // 上一次运行的明细留作 prev:再跑一次只得到「今日已签」、状态保留了上次的奖励时,战报显示 prev
+            const prev = old && old.r !== run ? (st && st.t >= (old.r || 0) ? { t: old.t, r: old.r, text: old.text } : old.prev) : old && old.prev;
+            $.setdata(JSON.stringify({ t: Date.now(), r: run, text: sent.join("\n\n").slice(0, 4000), prev }), "newmixc_detail");
+        }
+        return $.merge ? console.log([t, s, b].filter((x) => typeof x === "string" && x).join("\n")) : post(t, s, b, ...o);
+    };
+}
 
 // 补签入口:请求 http://1.1.1.1/checkin/newmixc 时现跑一次签到,跑完把本脚本的签到状态作为响应返回
 const CHECKIN_RUN = typeof $request !== 'undefined' && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: $.getdata('newmixc_status') || '{}' } }); }
 
-const SCRIPT_VERSION = "2026-10-28.r4"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r3"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY = 'newmixc_data';
 const SALT = 'P@Gkbu0shTNHjhM!7F';            // H5 包 signIn 章节挖出的盐
 const APP_ID = '68a91a5bac6a4f3e91bf4b42856785c6';  // H5 端 appId (常量 d)
 const GATEWAY = 'https://app.mixcapp.com/mixc/gateway';
+const LOGIN_EXPIRED = /过期|重新登录|未登录|请登录|登录失效|登录已失效|token\s*(失效|过期|无效)|not\s*login/i;
 
 if (JSON.parse($.getdata("newmixc_clear") || "false")) {
     $.setdata("", CK_KEY);
@@ -84,9 +99,10 @@ if (JSON.parse($.getdata("newmixc_clear") || "false")) {
         return;
     }
 
-    let ck;
+    let list;
     try {
-        ck = JSON.parse(ckRaw);
+        const v = JSON.parse(ckRaw);
+        list = Array.isArray(v) ? v : [v];   // 旧版单账号存的是对象
     } catch (e) {
         saveStatus('cookie', 'Cookie 解析失败');
         $.msg('一点万象', '🚫 Cookie 解析失败', '请清空缓存重抓');
@@ -94,17 +110,52 @@ if (JSON.parse($.getdata("newmixc_clear") || "false")) {
         return;
     }
 
+    const results = [];
+    for (let i = 0; i < list.length; i++) results.push(await signOne(list[i] || {}, i));
+
+    if (results.length === 1) {
+        const r = results[0];
+        saveStatus(r.s, r.msg, r.asset);
+        $.msg('一点万象', r.title, r.body);
+    } else {
+        // 多账号:每个账号一段通知,签到状态合成一行
+        const count = { ok: 0, cookie: 0, fail: 0 };
+        for (const r of results) count[r.state]++;
+        const gain = results.reduce((n, r) => n + (r.gain || 0), 0);
+        const pts = results.filter((r) => r.balance != null);
+        const asset = pts.length ? `积分合计 ${pts.reduce((n, r) => n + r.balance, 0)}` : undefined;
+        const n = results.length;
+        let s, msg;
+        if (count.ok === n) {
+            s = 'ok';
+            msg = results.some((r) => r.gain != null) ? `${n} 个账号:✅ ${n} · +${gain} 积分` : `今日已签 · ${n} 个账号`;
+        } else {
+            s = count.cookie ? 'cookie' : 'fail';
+            msg = `${n} 个账号:` + [count.ok && `✅ ${count.ok}`, count.cookie && `🚫 ${count.cookie} 需重抓`, count.fail && `❌ ${count.fail} 失败`].filter(Boolean).join(' · ');
+        }
+        saveStatus(s, msg, asset);
+        $.msg('一点万象', msg, results.map((r) => `${r.title}\n${r.body}`).join('\n\n'));
+    }
+    $.done();
+})();
+}
+
+// 签一个账号,返回签到状态和通知内容;出错只影响本账号
+async function signOne(ck, i) {
+    const name = ck.phone ? maskPhone(ck.phone) : `账号${i + 1}`;
+    const res = (s, msg, title, body, extra) => {
+        // 服务器明确提示登录过期的失败,按需要重新抓取处理(同 saveStatus)
+        const state = s === 'fail' && LOGIN_EXPIRED.test(String(msg)) ? 'cookie' : s;
+        return Object.assign({ s, state, msg, title, body }, extra);
+    };
+
     const required = ['token', 'mallNo', 'imei', 'deviceParams', 'appVersion', 'osVersion'];
     const missing = required.filter(k => !ck[k]);
     if (missing.length) {
-        saveStatus('cookie', 'Cookie 不完整');
-        $.msg('一点万象', '🚫 Cookie 不完整', `缺: ${missing.join(',')} ,请重抓`);
-        $.done();
-        return;
+        return res('cookie', 'Cookie 不完整', `🚫 ${name} Cookie 不完整`, `缺: ${missing.join(',')} ,请重抓`);
     }
 
-    const phoneMasked = maskPhone(ck.phone);
-    $.log(`▶️ 开始签到 账号=${phoneMasked} 商场=${ck.mallNo}`);
+    $.log(`▶️ 开始签到 账号=${name} 商场=${ck.mallNo}`);
 
     try {
         // 1. 查状态:latticeList 顶层有真实积分余额(remaindPoints)和当前连签(currentStep)
@@ -112,29 +163,26 @@ if (JSON.parse($.getdata("newmixc_clear") || "false")) {
         const status = await call(ck, 'mixc.app.memberSign.latticeList');
         debug(`latticeList 完整返回: ${JSON.stringify(status)}`);
         const st = parseStatus(status);
-        $.log(`📋 状态: 连签 ${st.streak != null ? st.streak : '?'} 天,积分 ${st.balance != null ? st.balance : '?'}`);
+        $.log(`📋 ${name} 状态: 连签 ${st.streak != null ? st.streak : '?'} 天,积分 ${st.balance != null ? st.balance : '?'}`);
+        const stAsset = st.balance != null ? `积分 ${st.balance}` : undefined;
 
         // 2. 执行签到(已签/限流都从签到响应判断)
         const r = await call(ck, 'mixc.app.memberSign.sign');
         debug(`sign 完整返回: ${JSON.stringify(r)}`);
         if (!r || r.code !== 0) {
             const m = (r && (r.message || r.msg)) || JSON.stringify(r).slice(0, 200);
-            saveStatus(/已签|签过|不可重复/.test(m) ? 'ok' : 'fail', m, st.balance != null ? `积分 ${st.balance}` : undefined);
             if (/已签|签过|不可重复/.test(m)) {
-                $.msg('一点万象', `✨ ${phoneMasked} 今日已签`, `${m}${statTail(st)}`);
+                return res('ok', m, `✨ ${name} 今日已签`, `${m}${statTail(st)}`, { asset: stAsset, balance: st.balance });
             } else if (/频繁|稍后|过于/.test(m)) {
                 // code=-1 限流,不是真失败,提示稍后(下次 cron 会自动重试)
-                $.msg('一点万象', `⏳ ${phoneMasked} 请求频繁`, `${m},稍后再试${statTail(st)}`);
-            } else {
-                $.msg('一点万象', `❌ ${phoneMasked} 签到失败`, m);
+                return res('fail', m, `⏳ ${name} 请求频繁`, `${m},稍后再试${statTail(st)}`, { asset: stAsset, balance: st.balance });
             }
-            $.done();
-            return;
+            return res('fail', m, `❌ ${name} 签到失败`, m, { asset: stAsset, balance: st.balance });
         }
 
         const sd = (r.data && r.data.signDataMap) || {};
         const todayPoint = sd.todayPoint || r.data.point || 0;
-        $.log(`✅ 签到成功 +${todayPoint} 积分`);
+        $.log(`✅ ${name} 签到成功 +${todayPoint} 积分`);
 
         // 3. 尝试领阶段奖(签到接口本身已发主积分,nextStep 可能有连签奖)
         let extraMsg = '';
@@ -156,17 +204,12 @@ if (JSON.parse($.getdata("newmixc_clear") || "false")) {
         // 签到后重查一次,拿更新后的真实积分 + 连签(签到响应里 userPoints 不是余额)
         const after = parseStatus(await call(ck, 'mixc.app.memberSign.latticeList'));
         const tail = statTail(after.balance != null || after.streak != null ? after : st);
-        saveStatus('ok', `签到成功 +${todayPoint} 积分`, after.balance != null ? `积分 ${after.balance}` : undefined);
-        const body = `+${todayPoint} 积分${tail}${extraMsg}`;
-        $.msg('一点万象', `✅ ${phoneMasked} 签到成功`, body);
+        return res('ok', `签到成功 +${todayPoint} 积分`, `✅ ${name} 签到成功`, `+${todayPoint} 积分${tail}${extraMsg}`,
+            { asset: after.balance != null ? `积分 ${after.balance}` : undefined, balance: after.balance, gain: todayPoint });
     } catch (e) {
-        $.log('❌ 异常: ' + (e.message || e));
-        saveStatus('fail', String(e.message || e));
-        $.msg('一点万象', `❌ ${phoneMasked} 签到异常`, String(e.message || e));
+        $.log(`❌ ${name} 异常: ` + (e.message || e));
+        return res('fail', String(e.message || e), `❌ ${name} 签到异常`, String(e.message || e));
     }
-
-    $.done();
-})();
 }
 
 // 从 latticeList 响应提取真实积分余额(remaindPoints)和当前连签(currentStep)
@@ -174,7 +217,7 @@ if (JSON.parse($.getdata("newmixc_clear") || "false")) {
 function saveStatus(s, msg, asset) {
     msg = String(msg).slice(0, 100);
     // 服务器明确提示登录过期的失败,按需要重新抓取处理
-    if (s === 'fail' && /过期|重新登录|未登录|请登录|登录失效|登录已失效|token\s*(失效|过期|无效)|not\s*login/i.test(msg)) s = 'cookie';
+    if (s === 'fail' && LOGIN_EXPIRED.test(msg)) s = 'cookie';
     // 同一天已有带奖励的成功记录时,再次运行得到的「今日已签」不覆盖它的奖励文字,只合并本次的资产等信息
     let keep = null;
     if (s === 'ok' && /^今日已/.test(msg)) {

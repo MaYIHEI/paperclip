@@ -7,7 +7,7 @@
  * @Author: @Evilbutcher / @toulanboy
  * @Modifier: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-05-09
+ * @Updated: 2026-12-11
  */
 
 const $ = new Env("微博超话 [Cookie]");
@@ -40,10 +40,13 @@ const KEY_CHECKIN_HEADERS = 'evil_tokencheckinheaders';
                 body = 'filterGroupStyle=1&flowId=232478_-_mine_topic&flowVersion=0.0.1&lfid=profile_me&luicode=10000011&mix_media_enable=1&moduleID=pagecard&orifid=profile_me&oriuicode=10000011&pageDataType=flow&sg_tab_config=2&source_code=10000011_profile_me&taskType=refresh&uicode=10001387';
                 $.log('[INFO] 未抓到 body,使用兜底默认值');
             }
+            const gsid = (u) => ((u || '').match(/[?&]gsid=([^&]+)/) || [])[1];
+            const ckChanged = !!gsid(url) && gsid(url) !== gsid($.getdata(KEY_LIST_URL));
             $.setdata(url, KEY_LIST_URL);
             $.setdata(JSON.stringify(headers), KEY_LIST_HEADERS);
             $.setdata(body, KEY_LIST_BODY);
             $.setdata('', 'weibotalk_status'); // 新 Cookie 待签到验证,先撤掉旧的体检结果
+            if (ckChanged) $.setdata(String(Date.now()), 'weibotalk_ck'); // Cookie 抓取时间(变了才记),签到战报显示 Cookie 已用几天
             $.log(`[INFO] 列表 cookie: url=${url.length}字符 headers=${Object.keys(headers).length}个 body=${body.length}字符`);
 
             const checkinExists = !!$.getdata(KEY_CHECKIN_URL);

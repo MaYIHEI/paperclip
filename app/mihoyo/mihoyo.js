@@ -7,7 +7,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-10-28
+ * @Updated: 2026-12-11
  *
  * ===== Loon =====
  * [MITM]
@@ -55,14 +55,28 @@
 const $ = new Env("米游社");
 
 // 签到合集开启「统一通知」时不单独弹通知,结果由签到汇总统一发送
-$.merge = typeof $argument === "object" && !!$argument && $argument.merge === true;
-if ($.merge) $.msg = (...a) => console.log(a.filter((x) => typeof x === "string" && x).join("\n"));
+$.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument) : typeof $argument === "object" && !!$argument && $argument.merge === true; // Surge 传字符串,Loon 传对象
+// 签到明细:签到时把要弹的通知原文存进 mihoyo_detail(一次运行弹多条就拼在一起),签到战报点开时显示;抓 Cookie 时不存;再跑只得到「今日已签」时战报仍显示上次的明细
+{
+    const post = $.msg.bind($), sent = [], run = Date.now(), capture = typeof $request !== "undefined" && !/^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
+    $.msg = (t = "", s = "", b = "", ...o) => {
+        if (!capture) {
+            sent.push([s, b].filter(Boolean).join("\n"));
+            const get = (k) => { try { return JSON.parse($.getdata(k) || "null"); } catch (e) { return null; } };
+            const old = get("mihoyo_detail"), st = get("mihoyo_status");
+            // 上一次运行的明细留作 prev:再跑一次只得到「今日已签」、状态保留了上次的奖励时,战报显示 prev
+            const prev = old && old.r !== run ? (st && st.t >= (old.r || 0) ? { t: old.t, r: old.r, text: old.text } : old.prev) : old && old.prev;
+            $.setdata(JSON.stringify({ t: Date.now(), r: run, text: sent.join("\n\n").slice(0, 4000), prev }), "mihoyo_detail");
+        }
+        return $.merge ? console.log([t, s, b].filter((x) => typeof x === "string" && x).join("\n")) : post(t, s, b, ...o);
+    };
+}
 
 // 补签入口:请求 http://1.1.1.1/checkin/mihoyo 时现跑一次签到,跑完把本脚本的签到状态作为响应返回
 const CHECKIN_RUN = typeof $request !== 'undefined' && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: $.getdata('mihoyo_status') || '{}' } }); }
 
-const SCRIPT_VERSION = "2026-10-28.r3"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 $.delete_cookie = false;
@@ -243,6 +257,7 @@ async function signOne(cfg, role) {
             if (aw && aw.name) reward = `${aw.name} x${aw.cnt}`;
         }
         $.successNum++;
+        ($.rewards = $.rewards || []).push(`${label} ${reward}`);
         $.message.push(`【${label}】✅ ${reward} (累计${total + 1}天)`);
     } catch (e) {
         $.failNum++;
@@ -338,7 +353,9 @@ function sendSummary() {
     const total = $.successNum + $.alreadyNum + $.failNum;
     const title = `${$.name}: 成功 ${$.successNum},已签 ${$.alreadyNum},失败 ${$.failNum} (共${total})`;
     if ($.cookieExpired) saveStatus('cookie', 'web Cookie 已过期');
-    else saveStatus($.successNum + $.alreadyNum > 0 ? 'ok' : 'fail', `成功 ${$.successNum},已签 ${$.alreadyNum},失败 ${$.failNum}`);
+    // 摘要写拿到的奖励(「游戏 奖励」);只有已签时以「今日已签到」开头,保留同日早上的奖励记录
+    else if ($.successNum + $.alreadyNum === 0) saveStatus('fail', $.failNum ? `${$.failNum} 个游戏签到失败` : '没有签到任何游戏');
+    else saveStatus('ok', $.successNum ? [...($.rewards || []), $.alreadyNum && `已签 ${$.alreadyNum} 个`, $.failNum && `失败 ${$.failNum} 个`].filter(Boolean).join(' · ') : `今日已签到${$.failNum ? ` · 失败 ${$.failNum} 个` : ''}`);
     if ($.message.length === 0) {
         $.msg(title, '', '⚠️ 没有签到任何游戏,请检查 cookie 或游戏角色绑定');
         return;
