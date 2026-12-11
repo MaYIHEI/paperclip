@@ -12,21 +12,21 @@
  * [MITM]
  * hostname = appgw.huazhu.com
  * [Script]
- * request if ${url} ~= /^https:\/\/appgw\.huazhu\.com\/game\/sign_header/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/huazhu/huazhu.js") with tag="华住会 Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/htinns.png"
+ * request if ${url} ~= /^https:\/\/appgw\.huazhu\.com\/game\/sign_(header|in)/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/huazhu/huazhu.js") with tag="华住会 Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/htinns.png"
  * cron "50 8 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/huazhu/huazhu.js") with tag="华住会签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/htinns.png"
  *
  * ===== Surge =====
  * [MITM]
  * hostname = %APPEND% appgw.huazhu.com
  * [Script]
- * 华住会 Cookie = type=http-request,pattern=^https:\/\/appgw\.huazhu\.com\/game\/sign_header,requires-body=false,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/huazhu/huazhu.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/htinns.png
+ * 华住会 Cookie = type=http-request,pattern=^https:\/\/appgw\.huazhu\.com\/game\/sign_(header|in),requires-body=false,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/huazhu/huazhu.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/htinns.png
  * 华住会签到 = type=cron,cronexp=50 8 * * *,timeout=60,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/huazhu/huazhu.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/htinns.png
  *
  * ===== Quantumult X =====
  * [MITM]
  * hostname = appgw.huazhu.com
  * [rewrite_local]
- * ^https:\/\/appgw\.huazhu\.com\/game\/sign_header url script-request-header https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/huazhu/huazhu.js
+ * ^https:\/\/appgw\.huazhu\.com\/game\/sign_(header|in) url script-request-header https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/huazhu/huazhu.js
  * [task_local]
  * 50 8 * * * https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/app/huazhu/huazhu.js, tag=华住会签到, img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/htinns.png, enabled=true
  *
@@ -40,7 +40,7 @@
  *   mitm:
  *     - "appgw.huazhu.com"
  *   script:
- *     - match: ^https:\/\/appgw\.huazhu\.com\/game\/sign_header
+ *     - match: ^https:\/\/appgw\.huazhu\.com\/game\/sign_(header|in)
  *       name: 华住会 Cookie
  *       type: request
  *       require-body: false
@@ -74,10 +74,11 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("huazhu_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-11.r2"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-11.r3"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_TOKEN = "huazhu_token";
+const KEY_DEVICE = "huazhu_device"; // App 手动签到时带的设备令牌,签到时原样带上
 const CLEAR_KEY = "huazhu_clear";
 const DEBUG_KEY = "huazhu_debug";
 const STATUS_KEY = "huazhu_status";
@@ -98,6 +99,7 @@ if (typeof $request !== "undefined" && !CHECKIN_RUN) {
     (async () => {
         if (JSON.parse($.getdata(CLEAR_KEY) || "false")) {
             $.setdata("", KEY_TOKEN);
+            $.setdata("", KEY_DEVICE);
             $.setdata("false", CLEAR_KEY);
             $.msg($.name, "", "✅ Cookie 已清除，请重新抓取");
             return;
@@ -122,6 +124,12 @@ function getCookie() {
         return;
     }
     const token = m[1];
+    // 手动点签到时记下设备令牌,定时签到带上它
+    const dev = ($request.url.match(/[?&]deviceToken=([^&]+)/) || [])[1];
+    if (dev) {
+        $.setdata(decodeURIComponent(dev), KEY_DEVICE);
+        $.msg($.name, "✅ 华住会设备信息已记录", "之后定时签到会带上它");
+    }
     // 进签到页会连发几次同一请求,凭据没变就不重复通知
     if ($.getdata(KEY_TOKEN) === token) {
         $.log("[INFO] Cookie 未变化");
@@ -166,7 +174,8 @@ async function main() {
     }
 
     // 2. 签到
-    const res = await request(`${API}/game/sign_in?date=${Math.floor(Date.now() / 1000)}`, headers);
+    const dev = $.getdata(KEY_DEVICE);
+    const res = await request(`${API}/game/sign_in?date=${Math.floor(Date.now() / 1000)}${dev ? `&deviceToken=${encodeURIComponent(dev)}` : ""}`, headers);
     if (!res) {
         saveStatus("fail", "签到请求无响应");
         $.msg($.name, "❌ 网络无响应", "❌ 每日签到:无响应，稍后手动运行一次");
@@ -180,11 +189,12 @@ async function main() {
         return;
     }
     if (res.code !== 200 || !d.signResult) {
-        // 命中风控时服务端要求先过滑块验证,脚本做不了,需要进 App 手动签
+        // 风控:没有设备信息或设备信息过期时服务端拒签,要开着抓取规则在 App 里手动签一次
         $.log(`[ERROR] 签到失败: ${JSON.stringify(res).slice(0, 300)}`);
-        const m = (d.riskResult ? "触发风控验证，请打开 App 手动签到" : `签到失败 ${res.message || `code=${res.code}`}`).slice(0, 40);
+        const risk = d.riskResult || /风险/.test(res.message || "");
+        const m = (risk ? "触发风控，需开着抓取规则手动签一次" : `签到失败 ${res.message || `code=${res.code}`}`).slice(0, 40);
         saveStatus("fail", m);
-        $.msg($.name, "❌ 签到失败", `❌ 每日签到:${m}`);
+        $.msg($.name, "❌ 签到失败", risk ? `❌ 每日签到:${res.message || "触发风控"}\nℹ️ 处理:开着华住会 Cookie 规则，在 App 里手动签一次，脚本会记下设备信息` : `❌ 每日签到:${m}`);
         return;
     }
 
