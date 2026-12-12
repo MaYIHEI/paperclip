@@ -6,7 +6,7 @@
 
 🧪 待验证
 
-中国联通 APP 每日签到领话费红包,顺带完成签到页的浏览任务、领取月签有礼,支持多个号码。抓到的 Cookie 也可以给 [Scripting 移动组件](https://github.com/MaYIHEI/patch/tree/main/scripting/cmcc) 导入,查话费、流量和积分。
+中国联通 APP 每日签到领话费红包,顺带完成签到页的浏览任务、领取月签有礼,支持多个号码。抓到的 Cookie 也可以给 [Scripting 三网组件](https://github.com/MaYIHEI/patch/tree/main/scripting/sanwang) 导入,查话费、流量和积分。
 
 ## 文件
 
@@ -126,3 +126,11 @@ script-providers:
 ## 已知限制
 
 - 重写开着时,移动组件自己续期也会被抓到并弹一次「获取成功」,属正常;不想看到可以抓完关掉重写
+
+## 致谢
+
+Cookie 抓取与自动续期参考了以下社区项目,感谢作者的分享:
+
+- [shui1iao/egern-unicom](https://github.com/shui1iao/egern-unicom)
+- [Timkeltis/ChinaUnicom-Scripting](https://github.com/Timkeltis/ChinaUnicom-Scripting)
+- [IBL3ND/module](https://github.com/IBL3ND/module)
