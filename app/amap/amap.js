@@ -7,7 +7,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-11
+ * @Updated: 2026-12-13
  *
  * ===== Loon =====
  * [MITM]
@@ -83,7 +83,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("amap_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-11.r2"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-13.r3"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_COOKIE = "amap_cookie"; // JSON:{ sessionid, adiu, userId }
@@ -214,17 +214,15 @@ async function main() {
         const got = rp.growth && (await replay("growth", rp.growth));
         const cd = cal && String(cal.code) === "1" && cal.data;
         const gv = got && String(got.code) === "1" && got.data ? got.data.growth_value || 0 : null;
-        if (cd || gv !== null) {
-            const bits = [];
-            if (cd) bits.push(cd.today_signed ? `已签 连签 ${cd.continuity_days} 天` : "今天还没签上");
-            if (gv !== null) bits.push(gv ? `领取 +${gv}` : "没有可领的");
-            lines.push(`${cd && !cd.today_signed ? "⚠️" : "✅"} 成长值签到:${bits.join(" · ")}`);
-            if (gv) parts.push(`成长值 +${gv}`);
-            if (cd && !cd.today_signed) undone.push("成长值签到");
+        // 是否签上只看签到日历:领取接口没签到也会返回成功、领到 0
+        if (cd && cd.today_signed && gv !== null) {
+            lines.push(`✅ 成长值签到:已签 连签 ${cd.continuity_days} 天 · ${gv ? `领取 +${gv}` : "没有可领的"}`);
         } else {
-            lines.push("⚠️ 成长值签到:请求已过期,打开一次 App 进「我的」重新抓取");
-            undone.push("成长值签到(要重抓)");
+            const why = cd ? (cd.today_signed ? "已签,成长值没领到" : "今天没签上") : !rp.calendar ? "没抓到签到日历" : cal ? `请求已过期 code=${cal.code}` : "无响应";
+            lines.push(`❌ 成长值签到:${why},打开一次 App 进「我的」`);
+            undone.push(`成长值签到(${why})`);
         }
+        if (gv) parts.push(`成长值 +${gv}`);
     } else {
         lines.push("ℹ️ 成长值签到:未抓取,打开 App 进「我的」即可");
     }
@@ -243,7 +241,7 @@ async function main() {
     }
 
     if (undone.length) parts.push(`没完成:${undone.join("、")}`);
-    saveStatus("ok", parts.join(" · "), mileage);
+    saveStatus(undone.length ? "fail" : "ok", parts.join(" · "), mileage); // 有一项没签上就算失败,签到战报才会提醒
     $.msg($.name, undone.length ? "⚠️ 部分没完成" : gain ? "✅ 签到成功" : "✨ 今日已签到", lines.join("\n"));
 }
 
