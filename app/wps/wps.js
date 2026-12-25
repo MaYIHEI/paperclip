@@ -6,7 +6,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-11
+ * @Updated: 2026-12-25
  *
  * ===== Loon =====
  * [MITM]
@@ -70,7 +70,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
     };
 }
 
-const SCRIPT_VERSION = "2026-12-11.r3"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-25.r1"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY = "wps_sid"; // 旧版单账号 / BoxJS 手填:下次运行时并入账号列表后清空
@@ -327,7 +327,7 @@ async function taskSignIn(uid) {
 
         // aesKey = 22 位随机 + 10 位 unix 秒;extra = AES(明文);token = RSA(aesKey)
         const aesKey = genAesKey();
-        const plain = JSON.stringify({ user_id: uid, platform: 32 }); // 32 = iPhone(平台位码,公开常量)
+        const plain = JSON.stringify({ user_id: Number(uid), platform: 32 }); // user_id 必须是数字(列表里存的是字符串);32 = iPhone(平台位码,公开常量)
         const extra = aesEncrypt(plain, aesKey, aesKey.substr(0, 16));
         const token = rsaEncryptB64(aesKey, pubKeyB64);
 
