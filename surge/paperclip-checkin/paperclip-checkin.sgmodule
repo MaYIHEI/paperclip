@@ -56,7 +56,7 @@
 {{{youpin}}} = type=cron,cronexp="5 9 * * *",timeout=120,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/youpin/youpin.js,argument="merge={{{merge}}}"
 {{{newmixc}}} = type=cron,cronexp="37 8 * * *",timeout=120,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/newmixc/newmixc.js,argument="merge={{{merge}}}"
 {{{youzan}}} = type=cron,cronexp="55 8 * * *",timeout=120,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/miniprogram/youzan/youzan.js,argument="merge={{{merge}}}"
-{{{cmcc}}} = type=cron,cronexp="20 8 * * *",timeout=60,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/cmcc/cmcc.js,argument="merge={{{merge}}}"
+{{{cmcc}}} = type=cron,cronexp="20 8 * * *",timeout=300,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/cmcc/cmcc.js,argument="merge={{{merge}}}"
 {{{dreame}}} = type=cron,cronexp="33 8 * * *",timeout=120,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/dreame/dreame.js,argument="merge={{{merge}}}"
 
 # ===== 以下只给桌面小组件用，不用小组件可以忽略 =====
@@ -95,7 +95,7 @@
 {{{youpin}}} · 小组件 = type=http-request,pattern=^http:\/\/1\.1\.1\.1\/checkin\/youpin(\?|$),timeout=60,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/youpin/youpin.js,argument="merge={{{merge}}}"
 {{{newmixc}}} · 小组件 = type=http-request,pattern=^http:\/\/1\.1\.1\.1\/checkin\/newmixc(\?|$),timeout=60,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/newmixc/newmixc.js,argument="merge={{{merge}}}"
 {{{youzan}}} · 小组件 = type=http-request,pattern=^http:\/\/1\.1\.1\.1\/checkin\/youzan(\?|$),timeout=60,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/miniprogram/youzan/youzan.js,argument="merge={{{merge}}}"
-{{{cmcc}}} · 小组件 = type=http-request,pattern=^http:\/\/1\.1\.1\.1\/checkin\/cmcc(\?|$),timeout=60,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/cmcc/cmcc.js,argument="merge={{{merge}}}"
+{{{cmcc}}} · 小组件 = type=http-request,pattern=^http:\/\/1\.1\.1\.1\/checkin\/cmcc(\?|$),timeout=300,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/cmcc/cmcc.js,argument="merge={{{merge}}}"
 {{{dreame}}} · 小组件 = type=http-request,pattern=^http:\/\/1\.1\.1\.1\/checkin\/dreame(\?|$),timeout=60,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/dreame/dreame.js,argument="merge={{{merge}}}"
 
 [Panel]
