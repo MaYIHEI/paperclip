@@ -2,12 +2,12 @@
  * 高德地图 · 高德地图 App 打车福利中心签到领里程 + 会员成长值签到
  *
  * 抓取①:打开高德地图 App → 打车 → 进「福利中心」,抓登录 Cookie 和里程余额
- * 抓取②:打开高德地图 App →「我的」,抓成长值签到
+ * 抓取②:打开高德地图 App →「我的」→ 点头像旁的会员等级小字,抓成长值签到
  * 签到:cron 打车每日签到、领成长值,通知带里程余额
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-13
+ * @Updated: 2026-12-25
  *
  * ===== Loon =====
  * [MITM]
@@ -83,7 +83,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("amap_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-13.r3"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-25.r4"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const KEY_COOKIE = "amap_cookie"; // JSON:{ sessionid, adiu, userId }
@@ -219,12 +219,12 @@ async function main() {
             lines.push(`✅ 成长值签到:已签 连签 ${cd.continuity_days} 天 · ${gv ? `领取 +${gv}` : "没有可领的"}`);
         } else {
             const why = cd ? (cd.today_signed ? "已签,成长值没领到" : "今天没签上") : !rp.calendar ? "没抓到签到日历" : cal ? `请求已过期 code=${cal.code}` : "无响应";
-            lines.push(`❌ 成长值签到:${why},打开一次 App 进「我的」`);
+            lines.push(`❌ 成长值签到:${why},打开一次 App 点「我的」头像旁的会员等级`);
             undone.push(`成长值签到(${why})`);
         }
         if (gv) parts.push(`成长值 +${gv}`);
     } else {
-        lines.push("ℹ️ 成长值签到:未抓取,打开 App 进「我的」即可");
+        lines.push("ℹ️ 成长值签到:未抓取,打开 App 点「我的」头像旁的会员等级即可");
     }
 
     // 里程余额
