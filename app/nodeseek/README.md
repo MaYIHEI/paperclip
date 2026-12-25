@@ -97,7 +97,8 @@ script-providers:
 | 2026-10-28 | 当天重复运行时,保留早上的奖励记录并补上本次查到的资产等信息 |
 | 2026-12-07 | 签到结果的完整内容会同步到签到战报，在战报页点开这一行就能看到 |
 | 2026-12-11 | 抓到新 Cookie 时记下抓取时间，签到战报里显示 Cookie 已用几天、失效时用了几天 |
+| 2026-12-25 | Loon 下签到请求改用 HTTP/2；被 Cloudflare 拦截时如实提示，不再记为 Cookie 失效 |
 
 ## 已知限制
 
-- 如提示「被 Cloudflare 拦截」，用浏览器重新打开 nodeseek.com 刷新 Cookie 后再运行
+- 部分 Loon 用户会提示「被 Cloudflare 验证拦截」：请求在到达 NodeSeek 之前就被拦下，重新抓 Cookie 没有用；同样的配置在 Egern、Quantumult X 上可以正常签到
