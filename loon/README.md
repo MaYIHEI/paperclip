@@ -19,7 +19,6 @@ Loon 专用插件文件,后缀 `.lpx`(Loon Plugin Extension,旧称 `.plugin`,内
 | [`unicom/`](./unicom/) | 中国联通签到领话费红包 + 浏览任务，Cookie 也给 Scripting 移动组件用，支持多号码 | 🧪 待验证 | [点击复制](https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/unicom/unicom.lpx) |
 | [`meituan/`](./meituan/) | 美团去广告：隐藏视频/小团 Tab、推荐流、搜索热词、开屏与购物车横幅（转自 ZenmoFeiShi） | ✅ 维护中 | [点击复制](https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/meituan/MT.lpx) |
 | [`hellobike/`](./hellobike/) | 哈啰净化：去弹窗、首页推荐流、借钱入口、会员横条和我的页推广（转自 ZenmoFeiShi） | ✅ 维护中 | [点击复制](https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/hellobike/hellobike.lpx) |
-| [`txvideo/`](./txvideo/) | 腾讯视频净化：去开屏与播放前广告、底部多余 Tab、我的页顶部广告（转自 ZenmoFeiShi） | 🧪 待验证 | [点击复制](https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/txvideo/txvideo.lpx) |
 | [`ipquality/`](./ipquality/) | 原版节点 IP 质量检测，已被混合模式取代 | 📦 已归档 | - |
 
 ---
