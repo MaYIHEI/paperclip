@@ -1,0 +1,313 @@
+/**
+ * 拼多多 · 百亿补贴会员每日打卡(积分),并每天自动续期 Cookie
+ *
+ * 抓取:打开拼多多 App(首页即可),自动抓登录 Cookie
+ * 签到:cron 每天先续期 Cookie,再打卡
+ *
+ * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
+ * @Channel: Telegram 频道 https://t.me/mayihei
+ * @Updated: 2026-12-27
+ *
+ * ===== Loon =====
+ * [MITM]
+ * hostname = api.pinduoduo.com
+ * [Script]
+ * request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\/alexa\/homepage\/hub(\?|$)/i then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/pinduoduo/pinduoduo.js") with tag="拼多多 Cookie", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/pinduoduo.png"
+ * cron "40 8 * * *" then script("https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/pinduoduo/pinduoduo.js") with tag="拼多多签到", img_url="https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/pinduoduo.png"
+ *
+ * ===== Surge =====
+ * [MITM]
+ * hostname = %APPEND% api.pinduoduo.com
+ * [Script]
+ * 拼多多 Cookie = type=http-request,pattern=^https:\/\/api\.pinduoduo\.com\/api\/alexa\/homepage\/hub(\?|$),requires-body=false,max-size=0,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/pinduoduo/pinduoduo.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/pinduoduo.png
+ * 拼多多签到 = type=cron,cronexp=40 8 * * *,timeout=60,script-path=https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/pinduoduo/pinduoduo.js,img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/pinduoduo.png
+ *
+ * ===== Quantumult X =====
+ * [MITM]
+ * hostname = api.pinduoduo.com
+ * [rewrite_local]
+ * ^https:\/\/api\.pinduoduo\.com\/api\/alexa\/homepage\/hub(\?|$) url script-request-header https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/pinduoduo/pinduoduo.js
+ * [task_local]
+ * 40 8 * * * https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/pinduoduo/pinduoduo.js, tag=拼多多签到, img-url=https://raw.githubusercontent.com/MaYIHEI/pin/refs/heads/main/app/pinduoduo.png, enabled=true
+ *
+ * ===== Stash =====
+ * cron:
+ *   script:
+ *     - name: 拼多多签到
+ *       cron: '40 8 * * *'
+ *       timeout: 60
+ * http:
+ *   mitm:
+ *     - "api.pinduoduo.com"
+ *   script:
+ *     - match: ^https:\/\/api\.pinduoduo\.com\/api\/alexa\/homepage\/hub(\?|$)
+ *       name: 拼多多 Cookie
+ *       type: request
+ *       require-body: false
+ * script-providers:
+ *   拼多多签到:
+ *     url: https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/pinduoduo/pinduoduo.js
+ *     interval: 86400
+ */
+
+const $ = new Env("拼多多");
+
+// 签到合集开启「统一通知」时不单独弹通知,结果由签到汇总统一发送
+$.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument) : typeof $argument === "object" && !!$argument && $argument.merge === true; // Surge 传字符串,Loon 传对象
+// 签到明细:签到时把要弹的通知原文存进 pinduoduo_detail(一次运行弹多条就拼在一起),签到战报点开时显示;抓 Cookie 时不存;再跑只得到「今日已签」时战报仍显示上次的明细
+{
+    const post = $.msg.bind($), sent = [], run = Date.now(), capture = typeof $request !== "undefined" && !/^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
+    $.msg = (t = "", s = "", b = "", ...o) => {
+        if (!capture) {
+            sent.push([s, b].filter(Boolean).join("\n"));
+            const get = (k) => { try { return JSON.parse($.getdata(k) || "null"); } catch (e) { return null; } };
+            const old = get("pinduoduo_detail"), st = get("pinduoduo_status");
+            // 上一次运行的明细留作 prev:再跑一次只得到「今日已签」、状态保留了上次的奖励时,战报显示 prev
+            const prev = old && old.r !== run ? (st && st.t >= (old.r || 0) ? { t: old.t, r: old.r, text: old.text } : old.prev) : old && old.prev;
+            $.setdata(JSON.stringify({ t: Date.now(), r: run, text: sent.join("\n\n").slice(0, 4000), prev }), "pinduoduo_detail");
+        }
+        return $.merge ? console.log([t, s, b].filter((x) => typeof x === "string" && x).join("\n")) : post(t, s, b, ...o);
+    };
+}
+
+// 补签入口:请求 http://1.1.1.1/checkin/pinduoduo 时现跑一次签到,跑完把本脚本的签到状态作为响应返回
+const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
+if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("pinduoduo_status") || "{}" } }); }
+
+const SCRIPT_VERSION = "2026-12-27.r1"; // 改一次 +1,确认拉到最新版
+$.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
+
+// {token, uid, uin, tokenCapturedAt, updatedAt};快递组件也从 BoxJS 读这一项,字段名别改
+const KEY_COOKIE = "pinduoduo_cookie";
+const CLEAR_KEY = "pinduoduo_clear";
+const DEBUG_KEY = "pinduoduo_debug";
+const STATUS_KEY = "pinduoduo_status";
+const CK_KEY = "pinduoduo_ck";
+const WEB = "https://m.pinduoduo.net";
+// 换成普通浏览器的 UA,打卡页不返回打卡信息
+const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 ===  iOS/27.0.1 Model/iPhone15,3 BundleID/com.xunmeng.pinduoduo AppVersion/8.37.0 AppBuild/202612201602 pversion/0";
+const RECAPTURE = "ℹ️ 重新抓取:打开拼多多 App(首页即可)";
+
+if (typeof $request !== "undefined" && !CHECKIN_RUN) {
+    getCookie();
+    $.done();
+} else {
+    (async () => {
+        if (JSON.parse($.getdata(CLEAR_KEY) || "false")) {
+            $.setdata("", KEY_COOKIE);
+            $.setdata("false", CLEAR_KEY);
+            $.msg($.name, "", "✅ Cookie 已清除，请重新抓取");
+            return;
+        }
+        try {
+            await main();
+        } catch (e) {
+            saveStatus("fail", String(e).slice(0, 40));
+            $.msg($.name, "❌ 运行异常", `❌ ${String(e).slice(0, 200)}`);
+        }
+    })().finally(() => $.done());
+}
+
+// ─── 抓 Cookie ───────────────────────────────────────────────────────────────
+function getCookie() {
+    $.log("[INFO] 抓取钩子触发");
+    const h = $request.headers || {};
+    const key = Object.keys(h).find((k) => k.toLowerCase() === "accesstoken");
+    const token = key ? String(h[key]) : "";
+    const uid = ($request.url.match(/[?&]pdduid=(\d+)/) || [])[1];
+    if (token.length <= 20 || !uid || uid === "0") {
+        $.log("[WARN] 请求里没有登录信息(未登录?),跳过");
+        return;
+    }
+    const old = readCookie();
+    if (old.token === token && old.uid === uid) {
+        $.log("[INFO] Cookie 未变化");
+        return;
+    }
+    saveCookie({ token, uid, uin: old.uid === uid ? old.uin : "" }, old);
+    $.setdata("", STATUS_KEY); // 新 Cookie 待签到验证,先撤掉旧的结果
+    $.msg($.name, "✅ 拼多多 Cookie 获取成功", `token: ${mask(token)}`);
+}
+
+// ─── 续期 + 打卡 ─────────────────────────────────────────────────────────────
+async function main() {
+    if (!readCookie().token) {
+        saveStatus("none", "未抓取 Cookie");
+        $.msg($.name, "🚫 缺少 Cookie", "ℹ️ 抓取:开启重写规则，打开拼多多 App(首页即可)");
+        return;
+    }
+
+    const lines = [await renew()];
+    const before = await query();
+    if (isLoginError(before)) return cookieFailed();
+    if (!before || !before.success || !before.result) return failed("查询失败", before, lines);
+
+    const sign = before.result.sign_in;
+    const items = (sign && sign.seven_sign_item_list) || [];
+    // 每天一项,status:0 今天可打 / 2 还没到 / 3 已打
+    const today = items.find((x) => x.status === 0);
+    const point = Number(before.result.point) || 0;
+    if (!sign) return failed("没有返回打卡信息", {}, lines);
+    if (!today || sign.sign_btn_status !== 0) return finish("今日已打卡", "✨ 今日已打卡", point, lines);
+    if (today.is_draw) return finish("今日是抽奖日,未自动抽奖", "ℹ️ 今日抽奖日", point, lines);
+
+    const r = await api("manual_sign", { is_draw: false });
+    if (isLoginError(r)) return cookieFailed();
+    if (!r || !r.success) return failed("打卡失败", r, lines);
+
+    // 以复查结果为准:积分涨了或今天那项不再可打,才算打上
+    const after = await query();
+    const now = after && after.success && after.result;
+    if (!now) return failed("打卡已提交，但没查到结果", after, lines);
+    const gain = (Number(now.point) || 0) - point;
+    const left = ((now.sign_in && now.sign_in.seven_sign_item_list) || []).find((x) => x.status === 0);
+    if (gain <= 0 && left && now.sign_in.sign_btn_status === 0) return failed("打卡已提交，但没有生效", r, lines);
+    finish(gain > 0 ? `+${gain} 积分` : "打卡成功", "✅ 打卡成功", Number(now.point) || 0, lines);
+}
+
+function finish(msg, sub, point, lines) {
+    const asset = `积分 ${point}`;
+    saveStatus("ok", msg, asset);
+    $.msg($.name, sub, [`✅ 百亿补贴打卡:${msg}`, ...lines, asset].join("\n"));
+}
+
+// 用现有 token 换一次登录,服务器给了新的就存下;失败不影响打卡,登录是否失效以打卡查询为准
+async function renew() {
+    const ck = readCookie();
+    const r = await request(`https://api.pinduoduo.com/api/galilei/refresh/token?pdduid=${ck.uid}`, { access_token: ck.token }, { accesstoken: ck.token });
+    if (!r || String(r.access_token || "").length <= 20) return `⚠️ Cookie 续期:失败${r ? ` ${reason(r)}` : " 请求无响应"}`;
+    const cur = readCookie();
+    if (cur.token !== ck.token) return "ℹ️ Cookie 续期:期间已抓到新 Cookie"; // 别用旧结果盖掉刚抓到的
+    saveCookie({ token: r.access_token, uid: String(r.uid || ck.uid), uin: r.uin || ck.uin }, ck);
+    return `✅ Cookie 续期:${r.access_token === ck.token ? "正常" : "已换新"}`;
+}
+
+const query = () => api("index", { access_from: "home" });
+
+// 40001:登录失效
+const isLoginError = (r) => !!r && Number(r.error_code) === 40001;
+
+function cookieFailed() {
+    saveStatus("cookie", "登录已失效");
+    $.msg($.name, "🚫 Cookie 已失效", `❌ 登录:已失效\n${RECAPTURE}`);
+}
+
+function reason(r) {
+    return r.error_msg || (r.error_code !== undefined ? `code=${r.error_code}` : "返回异常");
+}
+
+function failed(what, r, lines) {
+    const m = `${what} ${r ? reason(r) : "请求无响应"}`.slice(0, 60);
+    $.log(`[ERROR] ${m}`);
+    saveStatus("fail", m);
+    $.msg($.name, "❌ 打卡失败", [`❌ ${m}`, ...lines].join("\n"));
+}
+
+// ─── 工具函数 ────────────────────────────────────────────────────────────────
+function readCookie() {
+    return parseJSON($.getdata(KEY_COOKIE)) || {};
+}
+
+function saveCookie(next, old) {
+    const now = Date.now(), changed = next.token !== old.token;
+    $.setdata(JSON.stringify({ ...next, tokenCapturedAt: changed ? now : old.tokenCapturedAt || now, updatedAt: now }), KEY_COOKIE);
+    if (changed) $.setdata(String(now), CK_KEY); // Cookie 更换时间,签到战报显示 Cookie 已用几天
+}
+
+function api(name, body) {
+    const ck = readCookie();
+    const cookie = [`PDDAccessToken=${ck.token}`, `pdd_user_id=${ck.uid}`, ck.uin && `pdd_user_uin=${ck.uin}`].filter(Boolean).join("; ");
+    return request(`${WEB}/proxy/api/api/brand-burberry/bybt_point/${name}?pdduid=${ck.uid}`, body, { Origin: WEB, Referer: `${WEB}/tandy_vase.html`, Cookie: cookie });
+}
+
+function request(url, body, headers) {
+    const path = url.replace(/^https:\/\/[^/]+|\?.*$/g, "");
+    return new Promise((resolve) => {
+        $.post({ url, headers: { "Content-Type": "application/json;charset=UTF-8", "User-Agent": UA, ...headers }, body: JSON.stringify(body) }, (err, resp, data) => {
+            if (err) {
+                $.log(`[ERROR] ${path} ${err}`);
+                return resolve(null);
+            }
+            // 续期接口的响应里有完整 token,打印前遮住
+            debug(`${path} → HTTP ${resp && resp.statusCode} ${String(data).replace(/("access_token"\s*:\s*")[^"]+/g, "$1***").slice(0, 3000)}`);
+            resolve(parseJSON(data) || { error_msg: `HTTP ${resp && resp.statusCode} 响应不是 JSON` });
+        });
+    });
+}
+
+// 记录本次结果,供「签到汇总」:ok 正常 / cookie 需重新抓取 / fail 其他失败 / none 未使用
+function saveStatus(s, msg, asset) {
+    const rec = { s, msg: String(msg).slice(0, 100) };
+    if (asset) rec.asset = asset;
+    checkinReport(STATUS_KEY, rec, { name: "拼多多", author: "MaYIHEI", run: "http://1.1.1.1/checkin/pinduoduo", open: "https://apps.apple.com/app/id1044283059" });
+}
+
+function parseJSON(s) {
+    try { return JSON.parse(s); } catch (e) { return null; }
+}
+
+function mask(s) {
+    if (!s || s.length < 12) return "***";
+    return s.slice(0, 4) + "..." + s.slice(-4);
+}
+
+// 调试日志:BoxJS 设 pinduoduo_debug=true 才打印接口原始响应
+function debug(content) {
+    if (($.getdata(DEBUG_KEY) || "false") !== "true") return;
+    $.log(`[DEBUG] ${content}`);
+}
+
+// 签到状态协议 v1:写本次结果,并把自己登记进公共索引 checkin_registry(Loon/Surge/QX/Stash 通用,不依赖 Env)
+function checkinReport(key, rec, info) {
+    const read = (k) => (typeof $prefs !== "undefined" ? $prefs.valueForKey(k) : $persistentStore.read(k));
+    const write = (v, k) => (typeof $prefs !== "undefined" ? $prefs.setValueForKey(v, k) : $persistentStore.write(v, k));
+    const registry = () => { try { return JSON.parse(read("checkin_registry") || "{}") || {}; } catch (e) { return {}; } };
+    write(JSON.stringify(Object.assign({ v: 1, t: Date.now(), name: info.name, author: info.author }, rec)), key);
+    const reg = registry();
+    if (JSON.stringify(reg[key]) === JSON.stringify(info)) return;
+    reg[key] = info;
+    write(JSON.stringify(reg), "checkin_registry");
+    if (!registry()[key]) console.log(`[checkin] ${key} 登记没写上,下次运行再补`);
+}
+
+// ─── Env（轻量版，兼容 Loon / Surge / QX / Stash）────────────────────────────
+function Env(s) {
+    this.name = s;
+    this.isSurge = () => typeof $httpClient !== 'undefined';
+    this.isQuanX = () => typeof $task !== 'undefined';
+    this.isLoon  = () => typeof $loon !== 'undefined';
+    this.log = (...a) => console.log(a.join('\n'));
+    this.msg = (t = this.name, s = '', b = '') => {
+        if (this.isSurge() || this.isLoon()) $notification.post(t, s, b);
+        else if (this.isQuanX()) $notify(t, s, b);
+        console.log(['', '====📣' + t + '====', s, b].filter(Boolean).join('\n'));
+    };
+    this.getdata = (k) => {
+        if (this.isSurge() || this.isLoon()) return $persistentStore.read(k);
+        if (this.isQuanX()) return $prefs.valueForKey(k);
+        return null;
+    };
+    this.setdata = (v, k) => {
+        if (this.isSurge() || this.isLoon()) return $persistentStore.write(v, k);
+        if (this.isQuanX()) return $prefs.setValueForKey(v, k);
+        return false;
+    };
+    this.get  = (req, cb) => this.send(req, 'GET',  cb);
+    this.post = (req, cb) => this.send(req, 'POST', cb);
+    this.send = (req, method, cb) => {
+        if (this.isSurge() || this.isLoon()) {
+            const fn = method === 'POST' ? $httpClient.post : $httpClient.get;
+            fn(req, (err, resp, data) => {
+                if (resp) { resp.body = data; resp.statusCode = resp.status || resp.statusCode; }
+                cb(err, resp, data);
+            });
+        } else if (this.isQuanX()) {
+            req.method = method;
+            $task.fetch(req).then(
+                (r) => { r.status = r.statusCode; cb(null, r, r.body); },
+                (e) => cb(e.error || e, null, null)
+            );
+        }
+    };
+    this.done = (v = {}) => { if (typeof $done !== 'undefined') $done(v); };
+}
