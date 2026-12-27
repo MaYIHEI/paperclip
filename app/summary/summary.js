@@ -7,7 +7,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-11
+ * @Updated: 2026-12-27
  *
  * ===== Loon =====
  * [Script]
@@ -35,7 +35,7 @@
 
 const $ = new Env("Paperclip 签到汇总");
 
-const SCRIPT_VERSION = "2026-12-11.r9"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-27.r11"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // 本仓库脚本 [显示名, 状态 key]:登记索引里还没有它们时兜底;没装或从未运行的脚本没有记录,自动跳过
@@ -70,6 +70,7 @@ const SCRIPTS = [
     ["哈啰", "hellobike_status"],
     ["爱康", "ikang_status"],
     ["什么值得买", "smzdm_status"],
+    ["拼多多", "pinduoduo_status"],
     ["泡泡玛特", "ppmt_status"],
     ["途虎养车", "tuhu_status"],
     ["海底捞", "haidilao_status"],
@@ -114,6 +115,7 @@ const COOKIE_KEYS = {
     hellobike_status: ["hellobike_token", "hellobike_state"],
     ikang_status: ["ikang_token"],
     smzdm_status: ["smzdm_cookie"],
+    pinduoduo_status: ["pinduoduo_cookie"],
     ppmt_status: ["ppmt_data"],
     tuhu_status: ["tuhu_token", "tuhu_blackbox"],
     haidilao_status: ["hdl_data"],
