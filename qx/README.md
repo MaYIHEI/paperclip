@@ -4,7 +4,7 @@ Quantumult X 用的任务仓库（Gallery）订阅。
 
 | 仓库 | 功能 | 状态 | 订阅链接 |
 |---|---|---|---|
-| [`paperclip-checkin/`](./paperclip-checkin/) | 签到合集：全部在用签到脚本的定时签到，按需添加 | 🧪 待验证 | [点击复制](https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/qx/paperclip-checkin/paperclip-checkin.json) |
+| [`paperclip-checkin/`](./paperclip-checkin/) | 签到合集：全部在用签到脚本的定时签到，按需添加 | ✅ 维护中 | [点击复制](https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/qx/paperclip-checkin/paperclip-checkin.json) |
 
 ## 使用
 

@@ -4,8 +4,6 @@
 
 # 中国联通
 
-🧪 待验证
-
 中国联通 APP 每日签到领话费红包,顺带完成签到页的浏览任务、领取月签有礼,支持多个号码。抓到的 Cookie 也可以给 [Scripting 三网组件](https://github.com/MaYIHEI/patch/tree/main/scripting/sanwang) 导入,查话费、流量和积分。
 
 ## 文件

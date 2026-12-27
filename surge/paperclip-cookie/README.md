@@ -4,7 +4,7 @@
 
 # Paperclip Cookie 抓取合集 · Surge
 
-> 🧪 待验证 · Surge iOS 5.11.0+ / Mac 5.7.0+（需要模块参数）
+> Surge iOS 5.11.0+ / Mac 5.7.0+（需要模块参数）
 
 集中抓取 paperclip 全部在用签到脚本的 Cookie，和 Loon 版「[Cookie 抓取合集](../../loon/paperclip-cookie/)」抓的是同一批。每个脚本一个开关；签到用「[签到合集](../paperclip-checkin/)」模块。
 
