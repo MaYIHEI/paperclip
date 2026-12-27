@@ -72,6 +72,7 @@ https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/testing/loon/pape
 | 2026-12-10 | 加入爱康 |
 | 2026-12-10 | 加入什么值得买 |
 | 2026-12-10 | 加入中国联通 |
+| 2026-12-27 | 加入拼多多 |
 
 ## 已知限制
 
