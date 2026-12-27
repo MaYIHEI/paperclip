@@ -6,7 +6,7 @@
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-25
+ * @Updated: 2026-12-27
  *
  * ===== Loon =====
  * [MITM]
@@ -70,7 +70,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
     };
 }
 
-const SCRIPT_VERSION = "2026-12-25.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-27.r1"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 const CK_KEY = "wps_sid"; // 旧版单账号 / BoxJS 手填:下次运行时并入账号列表后清空
@@ -222,7 +222,7 @@ async function main() {
     const item = (r) => { const [tag, ...rest] = r.replace(/^\S+\s*/, "").split(":"); return { tag, text: rest.join(":") }; };
     for (const a of accs) {
         if (a.state !== "ok") continue;
-        a.got = a.results.filter((r) => /^✅/.test(r)).map(item).map((x) => ({ tag: x.tag, prize: (x.text.match(/^成功\s*(.+)$/) || [])[1] })).filter((x) => x.prize && !/^[(（]/.test(x.prize)); // 「(新序列)」这类括号说明不算奖励
+        a.got = a.results.filter((r) => /^✅/.test(r)).map(item).map((x) => ({ tag: x.tag, prize: (x.text.match(/^成功\s*(.+)$/) || [])[1] })).filter((x) => x.prize && !/^[(（]/.test(x.prize)); // 「(新一轮)」这类括号说明不算奖励
         a.bad = a.results.filter((r) => /^(⚠️|❌)/.test(r)).map((r) => item(r).tag);
     }
 
@@ -471,82 +471,74 @@ async function taskHot() {
     }
 }
 
-// ============ 任务:福利中心打卡免费领会员(连续打卡)============
-// 关键:必须先取当前签到序列 sign_series_id 再签——服务端靠它累计连续天数。
-// 旧实现固定传 series_id:"" + is_new_sign_series:true,等于每天「新建序列」→ 永远停在第 1 天。
-// 正确逻辑(对齐官方 H5 fragment-collect 组件):有序列就复用、is_new_sign_series=false;
-// 只有从无序列(第一次)时才置 true。series_id 从 page_info 的 fragment 组件里取。
+// ============ 任务:福利中心打卡免费领会员(7 天一轮)============
+// 每轮 7 天,第 7 天签满后有一份大奖要单独领;不领,服务端不让开下一轮(big reward not received yet)。
+// 顺序:有待领大奖先领 → 今天签到 → 今天正好签满就当场领。
+// 本轮没结束必须复用 sign_series_id 接着签,否则连续天数会从第 1 天重来;只在没有序列、本轮已结束或断签超限时开新一轮。
 async function taskFragment() {
     const tag = "打卡领会员";
     const comp = COMPONENTS.fragment;
+    const act = async (action, payload) => {
+        const reqObj = {
+            component_uniq_number: {
+                activity_number: FLZX.activity_number,
+                page_number: FLZX.page_number,
+                component_number: comp.component_number,
+                component_node_id: comp.component_node_id,
+            },
+            component_type: comp.type,
+            component_action: `fragment_collect.${action}`,
+            fragment_collect: payload,
+        };
+        const r = await httpReq("POST", COMPONENT, { body: JSON.stringify(reqObj) });
+        debug(`${tag} ${action} 响应: ${r.body.slice(0, 300)}`);
+        const j = safeJson(r.body);
+        return { j, inner: (j && j.result === "ok" && (j.data || {}).fragment_collect) || {} };
+    };
+    const load = async () => {
+        const node = findComp(await fetchPageInfo(), comp.component_number);
+        return node && (node.fragment_collect || {});
+    };
+    // 大奖状态 big_prize_status:0 未达成 / 1 待领取 / 2 已领取
+    const claimBig = async (fc) => {
+        if (!(fc.sign_records || []).some((r) => r.has_big_prize && r.big_prize_status === 1)) return;
+        const { j, inner } = await act("receive", { series_id: fc.sign_series_id });
+        // 领取响应里没有奖品名,从页面配置第 7 天的弹窗文案取
+        const last = (fc.ui_style_config?.h5?.reward_list || []).slice(-1)[0];
+        const prize = last?.sign_success_dialog?.next_title;
+        if (inner.success === true) $.results.push(`✅ 打卡大奖:成功${prize ? " " + prize : ""}`);
+        else $.results.push(`⚠️ 打卡大奖:${classify(inner.reason || (j && (j.msg || j.ext_msg))).t}`);
+        await sleep(jitter(ACTION_GAP));
+    };
     try {
         const today = beijingDate();
-
-        // 1) 取当前序列状态:page_info 返回各组件,fragment 组件挂 sign_series_id + sign_records
-        const list = await fetchPageInfo();
-        const node = findComp(list, comp.component_number);
-        // 安全闸:page_info 没拿到 fragment 组件(网络错/换期)→ 绝不盲签,否则会被当「新序列」从头开始。
-        // 宁可今天不签(用户开 app 点一下即可),也不把已坚持的连续天数清零。
-        if (!node) {
+        const fc = await load();
+        // 没取到状态(网络错/换期)→ 不盲签,否则会被当成新一轮从头开始
+        if (!fc) {
             $.results.push(`⚠️ ${tag}:未取到序列状态,跳过(避免误清零连续天数)`);
-            debug(`${tag} page_info 未含 fragment 组件 ${comp.component_number}`);
             return;
         }
-        const fc = node.fragment_collect || {};
         const seriesId = fc.sign_series_id || "";
         const records = fc.sign_records || [];
         debug(`${tag} 读到 series_id=${seriesId || "(空)"} records=${records.map((r) => r.sign_date + ":" + r.sign_status).join(",")}`);
+        await claimBig(fc);
 
-        // 今天已签则跳过(sign_records 里今天 sign_status==signed)
-        const todayRec = records.find((r) => r && r.sign_date === today);
+        const todayRec = records.find((r) => r.sign_date === today);
         if (todayRec && todayRec.sign_status === "signed") {
             $.results.push(`✅ ${tag}:已打卡`);
             return;
         }
 
-        // 2) 签到:有序列就复用(is_new_sign_series=false),无序列才新建
-        const signIn = async (sid, isNew) => {
-            const reqObj = {
-                component_uniq_number: {
-                    activity_number: FLZX.activity_number,
-                    page_number: FLZX.page_number,
-                    component_number: comp.component_number,
-                    component_node_id: comp.component_node_id,
-                },
-                component_type: comp.type,
-                component_action: "fragment_collect.sign_in",
-                fragment_collect: { sign_date: today, series_id: sid, is_new_sign_series: isNew },
-            };
-            const r = await httpReq("POST", COMPONENT, { body: JSON.stringify(reqObj) });
-            return { r, j: safeJson(r.body) };
-        };
-        let isNew = !seriesId;
-        let { r, j } = await signIn(seriesId, isNew);
-        // 上一个序列周期已结束 → 服务端回「sign date <今天> not in series」,这时才新建序列
-        if (!isNew && /not in se/i.test((r.body || ""))) {
-            debug(`${tag} 旧序列已结束,新建序列: ${r.body.slice(0, 200)}`);
-            isNew = true;
-            ({ r, j } = await signIn("", true));
-        }
-        if (!j) {
-            $.results.push(`❌ ${tag}:无响应`);
-            debug(`${tag} 响应: ${r.body.slice(0, 300)}`);
+        // sign_records 列出本轮 7 天的日期,今天不在里面 = 本轮已结束
+        const isNew = !seriesId || !todayRec || !!fc.over_two_days || !!fc.late_sign_reach_limit;
+        const { j, inner } = await act("sign_in", { sign_date: today, series_id: seriesId, is_new_sign_series: isNew });
+        if (inner.success !== true) {
+            const st = classify(inner.reason || (j && (j.msg || j.ext_msg)), "已打卡");
+            $.results.push(`${st.e} ${tag}:${st.t}`);
             return;
         }
-        if (j.result !== "ok") {
-            const st = classify(j.msg || j.ext_msg, "已打卡");
-            $.results.push(`${st.e} ${tag}:${st.t}`);
-            if (st.e !== "✅") debug(`${tag} 响应: ${r.body.slice(0, 300)}`);
-            return;
-        }
-        const inner = (j.data || {}).fragment_collect || {};
-        if (inner.success === true) {
-            $.results.push(`✅ ${tag}:成功${isNew ? "(新序列)" : ""}`);
-        } else {
-            const st = classify(inner.reason || j.msg, "已打卡");
-            $.results.push(`${st.e} ${tag}:${st.t}`);
-            if (st.e !== "✅") debug(`${tag} 响应: ${r.body.slice(0, 300)}`);
-        }
+        $.results.push(`✅ ${tag}:成功${isNew ? "(新一轮)" : ""}`);
+        if (!isNew && todayRec.has_big_prize) await claimBig((await load()) || {});
     } catch (e) {
         $.results.push(`❌ ${tag}:异常`);
         $.log(`[ERROR] ${tag}: ${e}`);
