@@ -1,5 +1,5 @@
 /**
- * 拼多多 · 每日签到领现金 + 百亿补贴会员打卡,并每天自动续期 Cookie
+ * 拼多多 · 每日签到领现金(含每天 3 次免费抽奖) + 百亿补贴会员打卡,并每天自动续期 Cookie
  *
  * 抓取:打开拼多多 App(首页即可),自动抓登录 Cookie
  * 签到:cron 每天先续期 Cookie,再签到领现金与百亿补贴打卡
@@ -74,7 +74,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("pinduoduo_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-29.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-29.r2"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // {token, uid, uin, tokenCapturedAt, updatedAt};快递组件也从 BoxJS 读这一项,字段名别改
@@ -151,20 +151,37 @@ async function main() {
     $.msg($.name, [cash.sub, bybt.sub].filter(Boolean).join(" · "), [cash.detail, bybt.detail, renewLine, asset].filter(Boolean).join("\n"));
 }
 
-// 每日签到领现金:rome/v6/sign_in 认 accesstoken 头(非 Cookie),result 0 本次签到 / 2 今日已签;金额单位分
+// 每日签到领现金 + 抽奖:rome 系列认 accesstoken 头(非 Cookie),sign_in result 0 本次签到 / 2 今日已签;金额单位分
 async function signCash() {
     const r = await signIn();
     if (isLoginError(r)) return { login: true };
     if (!r || r.result === undefined || r.result === null) return { ok: false, sub: "❌ 签到领现金失败", detail: `❌ 签到领现金:${reason(r)}`, asset: "" };
-    const st = await signStatus();
+    const draw = await drawLottery();                 // 每天 3 次免费抽奖,签到后把已有次数抽掉
+    const st = await signStatus();                     // 抽奖后再查,累计金额才准
     const amount = st && Number.isFinite(Number(st.amount)) ? Number(st.amount) : null; // 累计可提现(分)
     const today = st && Number.isFinite(Number(st.today_amount)) ? Number(st.today_amount) : null; // 今日所得(分)
     const asset = amount !== null ? `现金 ${yuan(amount)}` : "";
     const got = today ? ` +${yuan(today)}` : "";
     const signedNow = r.result !== 2;
-    const label = signedNow ? `签到成功${got}` : "今日已签";
+    const signLabel = signedNow ? `签到成功${got}` : "今日已签";
     const emoji = signedNow ? "✅" : "✨";
-    return { ok: true, sub: `${emoji} ${label}`, detail: `${emoji} 签到领现金:${label}`, asset };
+    const drawLine = draw.times > 0 ? `🎁 抽奖:${draw.times} 次 +${yuan(draw.won)}` : "🎁 抽奖:今日无可用次数";
+    const sub = `${emoji} ${signLabel}${draw.times > 0 ? ` · 抽奖+${yuan(draw.won)}` : ""}`;
+    return { ok: true, sub, detail: [`${emoji} 签到领现金:${signLabel}`, drawLine].join("\n"), asset };
+}
+
+// 签到抽奖:每天 3 次免费,以面板 rest_lottery_chance 为准,只抽已有次数(不下单刷次数);每次 reward_list[].withdraw_amount 单位分,0 次时抽接口回 result:false 自停
+async function drawLottery() {
+    const panel = await lotteryPanel();
+    const chance = panel ? Number(panel.rest_lottery_chance) || 0 : 0;
+    let times = 0, won = 0;
+    for (let i = 0; i < Math.min(chance, 10); i++) {
+        const r = await lottery();
+        if (!r || r.result !== true) break;
+        times++;
+        won += (r.reward_list || []).reduce((s, x) => s + (Number(x.withdraw_amount) || 0), 0);
+    }
+    return { times, won };
 }
 
 // 百亿补贴会员打卡:走 m.pinduoduo.net 代理 + Cookie
@@ -250,6 +267,13 @@ function api(name, body) {
 // 签到领现金接口:api.pinduoduo.com/api/amazon/rome,认 accesstoken 头(非 Cookie)
 const signIn = () => rome(`v6/sign_in?pdduid=${readCookie().uid}`, { action_type: 0, sign_scene: "user_retention", platform: 2, fun_pl: 11, send_coupon: 0, sign_card: 0, silence_send_coupon: true });
 const signStatus = () => rome(`v6/query_sign_status?page_sn=10211&pdduid=${readCookie().uid}&fun_pl=11&in_index=false`, null, "GET");
+const lottery = () => rome(`lottery?pdduid=${readCookie().uid}`, { support_memo: true, fun_pl: 11 });
+
+// 抽奖面板:取剩余次数 rest_lottery_chance(单键 combo_query,面板直接在顶层,不在 .result 下)
+async function lotteryPanel() {
+    const r = await rome(`combo_query?pdduid=${readCookie().uid}`, { keys: ["main_lottery_panel_vo"], extra_info: {}, fun_id: "0", fun_pl: 11 });
+    return r && r.main_lottery_panel_vo && r.main_lottery_panel_vo.result;
+}
 
 function rome(pathAndQuery, body, method = "POST") {
     return request(`https://api.pinduoduo.com/api/amazon/rome/${pathAndQuery}`, body, { accesstoken: readCookie().token }, method);
