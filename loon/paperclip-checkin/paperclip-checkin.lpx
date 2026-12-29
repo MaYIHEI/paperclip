@@ -29,7 +29,7 @@ miniso = switch,true,tag=【名创优品】签到
 mihoyo = switch,true,tag=【米游社】签到
 nodeseek = switch,true,tag=【NodeSeek】签到
 ppmt = switch,true,tag=【泡泡玛特】签到
-pinduoduo = switch,true,tag=【拼多多】百亿补贴打卡
+pinduoduo = switch,true,tag=【拼多多】签到、抽奖与百亿补贴打卡
 qqmusic = switch,true,tag=【QQ 音乐】签到与任务
 camscanner = switch,true,tag=【扫描全能王】抽奖
 smzdm = switch,true,tag=【什么值得买】签到
