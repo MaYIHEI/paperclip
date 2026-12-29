@@ -1,12 +1,12 @@
 /**
- * 拼多多 · 百亿补贴会员每日打卡(积分),并每天自动续期 Cookie
+ * 拼多多 · 每日签到领现金 + 百亿补贴会员打卡,并每天自动续期 Cookie
  *
  * 抓取:打开拼多多 App(首页即可),自动抓登录 Cookie
- * 签到:cron 每天先续期 Cookie,再打卡
+ * 签到:cron 每天先续期 Cookie,再签到领现金与百亿补贴打卡
  *
  * @Author: MaYIHEI <https://github.com/MaYIHEI/paperclip>
  * @Channel: Telegram 频道 https://t.me/mayihei
- * @Updated: 2026-12-27
+ * @Updated: 2026-12-29
  *
  * ===== Loon =====
  * [MITM]
@@ -74,7 +74,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("pinduoduo_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-27.r1"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-29.r1"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // {token, uid, uin, tokenCapturedAt, updatedAt};快递组件也从 BoxJS 读这一项,字段名别改
@@ -129,7 +129,7 @@ function getCookie() {
     $.msg($.name, "✅ 拼多多 Cookie 获取成功", `token: ${mask(token)}`);
 }
 
-// ─── 续期 + 打卡 ─────────────────────────────────────────────────────────────
+// ─── 续期 + 签到领现金 + 百亿补贴打卡 ───────────────────────────────────────────
 async function main() {
     if (!readCookie().token) {
         saveStatus("none", "未抓取 Cookie");
@@ -137,39 +137,73 @@ async function main() {
         return;
     }
 
-    const lines = [await renew()];
+    const renewLine = await renew();
+
+    const cash = await signCash();
+    if (cash.login) return cookieFailed();
+
+    const bybt = await checkBybt();
+    if (bybt.login) return cookieFailed();
+
+    const ok = cash.ok && bybt.ok;
+    const asset = [cash.asset, bybt.asset].filter(Boolean).join(" · ");
+    saveStatus(ok ? "ok" : "fail", [cash.sub, bybt.sub].filter(Boolean).join(" / "), asset);
+    $.msg($.name, [cash.sub, bybt.sub].filter(Boolean).join(" · "), [cash.detail, bybt.detail, renewLine, asset].filter(Boolean).join("\n"));
+}
+
+// 每日签到领现金:rome/v6/sign_in 认 accesstoken 头(非 Cookie),result 0 本次签到 / 2 今日已签;金额单位分
+async function signCash() {
+    const r = await signIn();
+    if (isLoginError(r)) return { login: true };
+    if (!r || r.result === undefined || r.result === null) return { ok: false, sub: "❌ 签到领现金失败", detail: `❌ 签到领现金:${reason(r)}`, asset: "" };
+    const st = await signStatus();
+    const amount = st && Number.isFinite(Number(st.amount)) ? Number(st.amount) : null; // 累计可提现(分)
+    const today = st && Number.isFinite(Number(st.today_amount)) ? Number(st.today_amount) : null; // 今日所得(分)
+    const asset = amount !== null ? `现金 ${yuan(amount)}` : "";
+    const got = today ? ` +${yuan(today)}` : "";
+    const signedNow = r.result !== 2;
+    const label = signedNow ? `签到成功${got}` : "今日已签";
+    const emoji = signedNow ? "✅" : "✨";
+    return { ok: true, sub: `${emoji} ${label}`, detail: `${emoji} 签到领现金:${label}`, asset };
+}
+
+// 百亿补贴会员打卡:走 m.pinduoduo.net 代理 + Cookie
+async function checkBybt() {
     const before = await query();
-    if (isLoginError(before)) return cookieFailed();
-    if (!before || !before.success || !before.result) return failed("查询失败", before, lines);
+    if (isLoginError(before)) return { login: true };
+    if (!before || !before.success || !before.result) return bybtFail("查询失败", before);
 
     const sign = before.result.sign_in;
     const items = (sign && sign.seven_sign_item_list) || [];
     // 每天一项,status:0 今天可打 / 2 还没到 / 3 已打
     const today = items.find((x) => x.status === 0);
     const point = Number(before.result.point) || 0;
-    if (!sign) return failed("没有返回打卡信息", {}, lines);
-    if (!today || sign.sign_btn_status !== 0) return finish("今日已打卡", "✨ 今日已打卡", point, lines);
-    if (today.is_draw) return finish("今日是抽奖日,未自动抽奖", "ℹ️ 今日抽奖日", point, lines);
+    // success:true 但没有 sign_in 打卡块 = 该账号当前没有「百亿补贴会员打卡」活动(非失败,不污染签到状态)
+    if (!sign) return { ok: true, sub: "ℹ️ 百亿补贴无打卡活动", detail: `ℹ️ 百亿补贴打卡:当前无打卡活动`, asset: `积分 ${point}` };
+    if (!today || sign.sign_btn_status !== 0) return { ok: true, sub: "✨ 百亿补贴今日已打卡", detail: "✨ 百亿补贴打卡:今日已打卡", asset: `积分 ${point}` };
+    if (today.is_draw) return { ok: true, sub: "ℹ️ 百亿补贴抽奖日", detail: "ℹ️ 百亿补贴打卡:今日抽奖日,未自动抽奖", asset: `积分 ${point}` };
 
     const r = await api("manual_sign", { is_draw: false });
-    if (isLoginError(r)) return cookieFailed();
-    if (!r || !r.success) return failed("打卡失败", r, lines);
+    if (isLoginError(r)) return { login: true };
+    if (!r || !r.success) return bybtFail("打卡失败", r);
 
     // 以复查结果为准:积分涨了或今天那项不再可打,才算打上
     const after = await query();
     const now = after && after.success && after.result;
-    if (!now) return failed("打卡已提交，但没查到结果", after, lines);
+    if (!now) return bybtFail("打卡已提交，但没查到结果", after);
     const gain = (Number(now.point) || 0) - point;
     const left = ((now.sign_in && now.sign_in.seven_sign_item_list) || []).find((x) => x.status === 0);
-    if (gain <= 0 && left && now.sign_in.sign_btn_status === 0) return failed("打卡已提交，但没有生效", r, lines);
-    finish(gain > 0 ? `+${gain} 积分` : "打卡成功", "✅ 打卡成功", Number(now.point) || 0, lines);
+    if (gain <= 0 && left && now.sign_in.sign_btn_status === 0) return bybtFail("打卡已提交，但没有生效", r);
+    return { ok: true, sub: "✅ 百亿补贴打卡成功", detail: `✅ 百亿补贴打卡:${gain > 0 ? `+${gain} 积分` : "打卡成功"}`, asset: `积分 ${Number(now.point) || 0}` };
 }
 
-function finish(msg, sub, point, lines) {
-    const asset = `积分 ${point}`;
-    saveStatus("ok", msg, asset);
-    $.msg($.name, sub, [`✅ 百亿补贴打卡:${msg}`, ...lines, asset].join("\n"));
+function bybtFail(what, r) {
+    const m = `${what} ${r ? reason(r) : "请求无响应"}`.slice(0, 60);
+    $.log(`[ERROR] ${m}`);
+    return { ok: false, sub: "❌ 百亿补贴打卡失败", detail: `❌ 百亿补贴打卡:${m}`, asset: "" };
 }
+
+const yuan = (n) => "¥" + (Number(n) / 100).toFixed(2);
 
 // 用现有 token 换一次登录,服务器给了新的就存下;失败不影响打卡,登录是否失效以打卡查询为准
 async function renew() {
@@ -196,13 +230,6 @@ function reason(r) {
     return r.error_msg || (r.error_code !== undefined ? `code=${r.error_code}` : "返回异常");
 }
 
-function failed(what, r, lines) {
-    const m = `${what} ${r ? reason(r) : "请求无响应"}`.slice(0, 60);
-    $.log(`[ERROR] ${m}`);
-    saveStatus("fail", m);
-    $.msg($.name, "❌ 打卡失败", [`❌ ${m}`, ...lines].join("\n"));
-}
-
 // ─── 工具函数 ────────────────────────────────────────────────────────────────
 function readCookie() {
     return parseJSON($.getdata(KEY_COOKIE)) || {};
@@ -220,10 +247,20 @@ function api(name, body) {
     return request(`${WEB}/proxy/api/api/brand-burberry/bybt_point/${name}?pdduid=${ck.uid}`, body, { Origin: WEB, Referer: `${WEB}/tandy_vase.html`, Cookie: cookie });
 }
 
-function request(url, body, headers) {
+// 签到领现金接口:api.pinduoduo.com/api/amazon/rome,认 accesstoken 头(非 Cookie)
+const signIn = () => rome(`v6/sign_in?pdduid=${readCookie().uid}`, { action_type: 0, sign_scene: "user_retention", platform: 2, fun_pl: 11, send_coupon: 0, sign_card: 0, silence_send_coupon: true });
+const signStatus = () => rome(`v6/query_sign_status?page_sn=10211&pdduid=${readCookie().uid}&fun_pl=11&in_index=false`, null, "GET");
+
+function rome(pathAndQuery, body, method = "POST") {
+    return request(`https://api.pinduoduo.com/api/amazon/rome/${pathAndQuery}`, body, { accesstoken: readCookie().token }, method);
+}
+
+function request(url, body, headers, method = "POST") {
     const path = url.replace(/^https:\/\/[^/]+|\?.*$/g, "");
     return new Promise((resolve) => {
-        $.post({ url, headers: { "Content-Type": "application/json;charset=UTF-8", "User-Agent": UA, ...headers }, body: JSON.stringify(body) }, (err, resp, data) => {
+        const opt = { url, headers: { "Content-Type": "application/json;charset=UTF-8", "User-Agent": UA, ...headers } };
+        if (method !== "GET") opt.body = JSON.stringify(body);
+        (method === "GET" ? $.get : $.post)(opt, (err, resp, data) => {
             if (err) {
                 $.log(`[ERROR] ${path} ${err}`);
                 return resolve(null);
