@@ -74,7 +74,7 @@ $.merge = typeof $argument === "string" ? /(^|&)merge=true(&|$)/.test($argument)
 const CHECKIN_RUN = typeof $request !== "undefined" && /^http:\/\/1\.1\.1\.1\/checkin\//.test($request.url);
 if (CHECKIN_RUN) { const end = $.done.bind($); $.done = () => end({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: $.getdata("pinduoduo_status") || "{}" } }); }
 
-const SCRIPT_VERSION = "2026-12-29.r2"; // 改一次 +1,确认拉到最新版
+const SCRIPT_VERSION = "2026-12-29.r3"; // 改一次 +1,确认拉到最新版
 $.log(`[INFO] 脚本版本 ${SCRIPT_VERSION}`);
 
 // {token, uid, uin, tokenCapturedAt, updatedAt};快递组件也从 BoxJS 读这一项,字段名别改
@@ -145,41 +145,53 @@ async function main() {
     const bybt = await checkBybt();
     if (bybt.login) return cookieFailed();
 
-    const ok = cash.ok && bybt.ok;
+    // 有一项没完成就算失败,签到战报才会提醒
+    const undone = [...cash.undone, ...bybt.undone];
+    const parts = [...cash.parts, ...bybt.parts];
+    if (undone.length) parts.push(`没完成:${undone.join("、")}`);
     const asset = [cash.asset, bybt.asset].filter(Boolean).join(" · ");
-    saveStatus(ok ? "ok" : "fail", [cash.sub, bybt.sub].filter(Boolean).join(" / "), asset);
-    $.msg($.name, [cash.sub, bybt.sub].filter(Boolean).join(" · "), [cash.detail, bybt.detail, renewLine, asset].filter(Boolean).join("\n"));
+    saveStatus(undone.length ? "fail" : "ok", parts.join(" · ") || "今日已签", asset);
+    $.msg($.name, undone.length ? "⚠️ 部分没完成" : cash.signed ? "✅ 签到成功" : "✨ 今日已签", [...cash.lines, ...bybt.lines, renewLine, asset].filter(Boolean).join("\n"));
 }
 
-// 每日签到领现金 + 抽奖:rome 系列认 accesstoken 头(非 Cookie),sign_in result 0 本次签到 / 2 今日已签;金额单位分
+// signCash / checkBybt 都返回 {parts 写进状态的奖励, undone 没完成的项, lines 通知正文, asset 余额};parts 用「+数字 单位」,签到汇总靠它算本月累计
+
+// 每日签到领现金 + 抽奖:sign_in 的 result 0 本次签到 / 2 今日已签;金额单位分
 async function signCash() {
     const r = await signIn();
     if (isLoginError(r)) return { login: true };
-    if (!r || r.result === undefined || r.result === null) return { ok: false, sub: "❌ 签到领现金失败", detail: `❌ 签到领现金:${reason(r)}`, asset: "" };
-    const draw = await drawLottery();                 // 每天 3 次免费抽奖,签到后把已有次数抽掉
-    const st = await signStatus();                     // 抽奖后再查,累计金额才准
-    const amount = st && Number.isFinite(Number(st.amount)) ? Number(st.amount) : null; // 累计可提现(分)
-    const today = st && Number.isFinite(Number(st.today_amount)) ? Number(st.today_amount) : null; // 今日所得(分)
-    const asset = amount !== null ? `现金 ${yuan(amount)}` : "";
-    const got = today ? ` +${yuan(today)}` : "";
-    const signedNow = r.result !== 2;
-    const signLabel = signedNow ? `签到成功${got}` : "今日已签";
-    const emoji = signedNow ? "✅" : "✨";
-    const drawLine = draw.times > 0 ? `🎁 抽奖:${draw.times} 次 +${yuan(draw.won)}` : "🎁 抽奖:今日无可用次数";
-    const sub = `${emoji} ${signLabel}${draw.times > 0 ? ` · 抽奖+${yuan(draw.won)}` : ""}`;
-    return { ok: true, sub, detail: [`${emoji} 签到领现金:${signLabel}`, drawLine].join("\n"), asset };
+    if (!r || (r.result !== 0 && r.result !== 2)) {
+        const why = reason(r);
+        return { parts: [], undone: [`签到领现金(${why})`], lines: [`❌ 签到领现金:${why}`] };
+    }
+    const signed = r.result === 0;
+    const draw = await drawLottery();
+    const st = await signStatus();
+    const label = signed ? `签到成功${st && st.today_amount > 0 ? ` +${yuan(st.today_amount)}` : ""}` : "今日已签";
+    const got = draw.times ? `抽奖 ${draw.times} 次 +${yuan(draw.won)}` : "";
+    return {
+        signed,
+        parts: [signed && label, got].filter(Boolean),
+        undone: draw.err ? [`抽奖(${draw.err})`] : [],
+        lines: [
+            `${signed ? "✅" : "✨"} 签到领现金:${label}`,
+            got && `🎁 ${got}`,
+            draw.err ? `❌ 抽奖:${draw.err}` : !got && "ℹ️ 抽奖:今日无可用次数",
+        ].filter(Boolean),
+        asset: st && st.amount >= 0 ? `签到现金 ${yuan(st.amount)}` : "",
+    };
 }
 
-// 签到抽奖:每天 3 次免费,以面板 rest_lottery_chance 为准,只抽已有次数(不下单刷次数);每次 reward_list[].withdraw_amount 单位分,0 次时抽接口回 result:false 自停
+// 签到抽奖:每天 3 次免费,只抽面板上已有的次数(不下单刷次数)
 async function drawLottery() {
     const panel = await lotteryPanel();
-    const chance = panel ? Number(panel.rest_lottery_chance) || 0 : 0;
+    if (!panel) return { times: 0, won: 0, err: "没查到次数" };
     let times = 0, won = 0;
-    for (let i = 0; i < Math.min(chance, 10); i++) {
+    for (let i = 0; i < Math.min(panel.rest_lottery_chance || 0, 10); i++) {
         const r = await lottery();
-        if (!r || r.result !== true) break;
+        if (!r || r.result !== true) return { times, won, err: reason(r) };
         times++;
-        won += (r.reward_list || []).reduce((s, x) => s + (Number(x.withdraw_amount) || 0), 0);
+        won += (r.reward_list || []).reduce((n, x) => n + (Number(x.withdraw_amount) || 0), 0);
     }
     return { times, won };
 }
@@ -195,10 +207,11 @@ async function checkBybt() {
     // 每天一项,status:0 今天可打 / 2 还没到 / 3 已打
     const today = items.find((x) => x.status === 0);
     const point = Number(before.result.point) || 0;
-    // success:true 但没有 sign_in 打卡块 = 该账号当前没有「百亿补贴会员打卡」活动(非失败,不污染签到状态)
-    if (!sign) return { ok: true, sub: "ℹ️ 百亿补贴无打卡活动", detail: `ℹ️ 百亿补贴打卡:当前无打卡活动`, asset: `积分 ${point}` };
-    if (!today || sign.sign_btn_status !== 0) return { ok: true, sub: "✨ 百亿补贴今日已打卡", detail: "✨ 百亿补贴打卡:今日已打卡", asset: `积分 ${point}` };
-    if (today.is_draw) return { ok: true, sub: "ℹ️ 百亿补贴抽奖日", detail: "ℹ️ 百亿补贴打卡:今日抽奖日,未自动抽奖", asset: `积分 ${point}` };
+    const done = (line, part, total = point) => ({ parts: part ? [part] : [], undone: [], lines: [line], asset: `积分 ${total}` });
+    // 查询成功但没有 sign_in = 该账号当前没有打卡活动,不算失败
+    if (!sign) return done("ℹ️ 百亿补贴打卡:当前无打卡活动");
+    if (!today || sign.sign_btn_status !== 0) return done("✨ 百亿补贴打卡:今日已打卡");
+    if (today.is_draw) return done("ℹ️ 百亿补贴打卡:今日抽奖日,未自动抽奖", "百亿补贴抽奖日未抽");
 
     const r = await api("manual_sign", { is_draw: false });
     if (isLoginError(r)) return { login: true };
@@ -208,25 +221,25 @@ async function checkBybt() {
     const after = await query();
     const now = after && after.success && after.result;
     if (!now) return bybtFail("打卡已提交，但没查到结果", after);
-    const gain = (Number(now.point) || 0) - point;
+    const total = Number(now.point) || 0, gain = total - point;
     const left = ((now.sign_in && now.sign_in.seven_sign_item_list) || []).find((x) => x.status === 0);
     if (gain <= 0 && left && now.sign_in.sign_btn_status === 0) return bybtFail("打卡已提交，但没有生效", r);
-    return { ok: true, sub: "✅ 百亿补贴打卡成功", detail: `✅ 百亿补贴打卡:${gain > 0 ? `+${gain} 积分` : "打卡成功"}`, asset: `积分 ${Number(now.point) || 0}` };
+    const got = gain > 0 ? `+${gain} 积分` : "打卡成功";
+    return done(`✅ 百亿补贴打卡:${got}`, `百亿补贴 ${got}`, total);
 }
 
 function bybtFail(what, r) {
-    const m = `${what} ${r ? reason(r) : "请求无响应"}`.slice(0, 60);
-    $.log(`[ERROR] ${m}`);
-    return { ok: false, sub: "❌ 百亿补贴打卡失败", detail: `❌ 百亿补贴打卡:${m}`, asset: "" };
+    const m = `${what} ${reason(r)}`.slice(0, 60);
+    return { parts: [], undone: [`百亿补贴打卡(${m})`], lines: [`❌ 百亿补贴打卡:${m}`] };
 }
 
-const yuan = (n) => "¥" + (Number(n) / 100).toFixed(2);
+const yuan = (n) => `${(n / 100).toFixed(2)} 元`;
 
-// 用现有 token 换一次登录,服务器给了新的就存下;失败不影响打卡,登录是否失效以打卡查询为准
+// 用现有 token 换一次登录,服务器给了新的就存下;失败不影响签到,登录是否失效以签到接口为准
 async function renew() {
     const ck = readCookie();
     const r = await request(`https://api.pinduoduo.com/api/galilei/refresh/token?pdduid=${ck.uid}`, { access_token: ck.token }, { accesstoken: ck.token });
-    if (!r || String(r.access_token || "").length <= 20) return `⚠️ Cookie 续期:失败${r ? ` ${reason(r)}` : " 请求无响应"}`;
+    if (!r || String(r.access_token || "").length <= 20) return `⚠️ Cookie 续期:失败 ${reason(r)}`;
     const cur = readCookie();
     if (cur.token !== ck.token) return "ℹ️ Cookie 续期:期间已抓到新 Cookie"; // 别用旧结果盖掉刚抓到的
     saveCookie({ token: r.access_token, uid: String(r.uid || ck.uid), uin: r.uin || ck.uin }, ck);
@@ -244,7 +257,8 @@ function cookieFailed() {
 }
 
 function reason(r) {
-    return r.error_msg || (r.error_code !== undefined ? `code=${r.error_code}` : "返回异常");
+    if (!r) return "请求无响应";
+    return r.error_msg || (r.error_code !== undefined ? `code=${r.error_code}` : r.result !== undefined ? `result=${r.result}` : "返回异常");
 }
 
 // ─── 工具函数 ────────────────────────────────────────────────────────────────
